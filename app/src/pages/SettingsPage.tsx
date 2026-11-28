@@ -10,8 +10,8 @@ import { Field, PageHeader, Segmented, Spinner, Switch } from '@/components/ui'
 import { EmotionScan } from '@/components/EmotionScan'
 import { LockedTags } from '@/components/LockedTags'
 import { downloadReminders, nudgeTimes } from '@/lib/reminders'
-import { fetchSleepLogs, type SleepLog } from '@/lib/sleep'
-import { suggestWbtb } from '@/lib/practice'
+import { fetchAllSleepLogs, fetchSleepLogs, type SleepLog } from '@/lib/sleep'
+import { fetchAllPracticeDays, suggestWbtb } from '@/lib/practice'
 import { fmtDate } from '@/lib/format'
 
 export function SettingsPage() {
@@ -47,9 +47,19 @@ export function SettingsPage() {
     setExporting(kind)
     try {
       const dreams = await fetchAllFull()
-      let content = '', mime = 'text/plain', ext = kind
+      const ext = kind
+      let content = '', mime = 'text/plain'
       if (kind === 'json') {
-        content = JSON.stringify(dreams, null, 2); mime = 'application/json'
+        // The full backup. Import reads `dreams` from it, as it did from the older plain list.
+        const [sleepLogs, practiceDays] = await Promise.all([fetchAllSleepLogs(), fetchAllPracticeDays()])
+        content = JSON.stringify({
+          app: 'Lucid',
+          exported_at: new Date().toISOString(),
+          dreams,
+          sleep_logs: sleepLogs.map(({ id: _id, ...log }) => { void _id; return log }),
+          practice_days: practiceDays,
+        }, null, 2)
+        mime = 'application/json'
       } else if (kind === 'csv') {
         const esc = (s: unknown) => `"${String(s ?? '').replace(/"/g, '""')}"`
         const head = ['date', 'title', 'lucidity', 'induction_method', 'induction_notes', 'wbtb', 'entry_type', 'favorite', 'tags', 'description']
@@ -213,7 +223,11 @@ export function SettingsPage() {
 
       <section className="card mb-4">
         <h2 className="font-semibold mb-1">Export</h2>
-        <p className="text-xs text-muted mb-4">Download a full copy of your journal any time. Dreams under a locked tag are left out.</p>
+        <p className="text-xs text-muted mb-4">
+          <span className="text-fg">.json</span> is the full backup: dreams, sleep logs, and practice (night sessions and reality checks).
+          {' '}<span className="text-fg">.txt</span> and <span className="text-fg">.csv</span> hold dreams only, for reading or a spreadsheet.
+          {' '}Dreams under a locked tag are left out.
+        </p>
         <div className="flex flex-wrap gap-2">
           {(['txt', 'json', 'csv'] as const).map((k) => (
             <button key={k} className="btn" disabled={!!exporting} onClick={() => void exportAs(k)}>
@@ -225,7 +239,7 @@ export function SettingsPage() {
 
       <section className="card mb-4">
         <h2 className="font-semibold mb-1">Import</h2>
-        <p className="text-xs text-muted mb-4">Bring back a Lucid export (.json, .csv, or .txt). Entries already in the journal are skipped.</p>
+        <p className="text-xs text-muted mb-4">Bring back the dreams from a Lucid export (.json, .csv, or .txt). Entries already in the journal are skipped.</p>
         <label className="btn inline-flex cursor-pointer">
           {importing ? <Spinner /> : <Upload size={16} />}
           Choose file

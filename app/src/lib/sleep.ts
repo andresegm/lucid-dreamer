@@ -76,6 +76,13 @@ export async function fetchSleepLogs(limit = 30): Promise<SleepLog[]> {
   return (data ?? []).map((r) => normalize(r as SleepLog))
 }
 
+/** Every sleep log, oldest first, for the backup export. */
+export async function fetchAllSleepLogs(): Promise<SleepLog[]> {
+  const { data, error } = await supabase.from('sleep_logs').select(COLUMNS).order('date', { ascending: true }).limit(10000)
+  if (error) throw error
+  return (data ?? []).map((r) => normalize(r as SleepLog))
+}
+
 export async function saveSleepLog(log: SleepLog): Promise<SleepLog> {
   const { id: _id, ...fields } = log
   void _id

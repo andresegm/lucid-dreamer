@@ -172,6 +172,16 @@ export async function loadPractice(userId: string, since: string): Promise<{ set
   return { setupNeeded: false }
 }
 
+/** Every saved practice day, oldest first, for the backup export. Days still waiting to upload are left out. */
+export async function fetchAllPracticeDays(): Promise<PracticeDay[]> {
+  const { data, error } = await supabase.from(TABLE).select(COLUMNS).order('date', { ascending: true }).limit(10000)
+  if (error) {
+    if (isMissingTable(error)) return []
+    throw error
+  }
+  return (data ?? []).map((r) => normalize(r as PracticeDay))
+}
+
 /** Count reality checks for a day. A negative `n` takes one back. */
 export function addRealityCheck(userId: string, date: string, n = 1) {
   const p = readPending(userId)
