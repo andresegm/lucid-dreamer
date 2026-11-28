@@ -67,12 +67,15 @@ export function VoiceRecord({
     }
   }
 
+  // The timer calls the latest finish (and through it the latest onTranscript), not the one from when recording began
+  const finishRef = useRef(finish)
+  finishRef.current = finish
   useEffect(() => {
     if (phase !== 'recording') return
     const id = window.setInterval(() => {
       const ms = rec.current?.elapsed() ?? 0
       setElapsed(ms)
-      if (ms >= MAX_RECORD_MS) void finish()
+      if (ms >= MAX_RECORD_MS) void finishRef.current()
     }, 250)
     return () => window.clearInterval(id)
   }, [phase])

@@ -16,7 +16,7 @@ export function RecallCalendar({ dreams, range, onSelectDay }: { dreams: DreamLi
     const dates = [...map.keys()].sort()
     const nowY = new Date().getFullYear()
     let fromY: number
-    let toY = nowY
+    const toY = nowY
     if (range === 'all' && dates.length) {
       fromY = parseISO(dates[0]).getFullYear()
     } else if (start) {
@@ -45,11 +45,12 @@ export function RecallCalendar({ dreams, range, onSelectDay }: { dreams: DreamLi
     else if (r.right > s.right) row.scrollBy({ left: r.right - s.right + 8, behavior: 'smooth' })
   }, [page])
 
+  const yearsKey = years.join(',')
   useEffect(() => {
     setPage(0)
     const el = scrollerRef.current
     if (el) el.scrollTo({ left: 0, behavior: 'auto' })
-  }, [years.join(',')])
+  }, [yearsKey])
 
   function goTo(i: number) {
     const next = Math.max(0, Math.min(years.length - 1, i))
