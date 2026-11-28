@@ -37,6 +37,8 @@ export interface Dream {
   lucidity: Lucidity
   induction_method: string | null
   induction_notes: string | null
+  /** Woke and went back to bed before this dream, paired with the induction method. */
+  wbtb: boolean
   entry_type: EntryType
   favorite: boolean
   source: string
@@ -45,7 +47,9 @@ export interface Dream {
   tags: Tag[]
 }
 
-export type DreamInput = Omit<Dream, 'id' | 'created_at' | 'updated_at' | 'tags' | 'source'> & {
+export type DreamInput = Omit<Dream, 'id' | 'created_at' | 'updated_at' | 'tags' | 'source' | 'wbtb'> & {
+  /** Optional so callers that don't set it (capture, night, import) save false. */
+  wbtb?: boolean
   tagIds: string[]
 }
 

@@ -21,6 +21,7 @@ export type DreamFormDraft = {
   induction_method?: string
   induction_custom?: string
   induction_notes?: string
+  wbtb?: boolean
   entry_type?: string
   favorite?: boolean
   tags?: string[]
@@ -152,6 +153,7 @@ export function formDraftOpen(form: DreamFormDraft): boolean {
     || form.induction_method
     || form.induction_custom?.trim()
     || form.induction_notes?.trim()
+    || form.wbtb
     || form.favorite
     || (form.lucidity && form.lucidity !== 'non-lucid')
     || (form.entry_type && form.entry_type !== 'dream'),
@@ -167,6 +169,7 @@ function formPayload(form: DreamFormDraft): string {
     induction_method: form.induction_method ?? '',
     induction_custom: form.induction_custom ?? '',
     induction_notes: form.induction_notes ?? '',
+    wbtb: !!form.wbtb,
     entry_type: form.entry_type ?? 'dream',
     favorite: !!form.favorite,
     tags: form.tags ?? [],

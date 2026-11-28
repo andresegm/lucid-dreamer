@@ -3,7 +3,7 @@ import type { Dream, DreamFilters, DreamInput, DreamLite, Tag } from './types'
 import { searchTerms } from './format'
 
 const DREAM_SELECT =
-  'id, date, title, description, lucidity, induction_method, induction_notes, entry_type, favorite, source, created_at, updated_at, dream_tags(tags(id, name, color))'
+  'id, date, title, description, lucidity, induction_method, induction_notes, wbtb, entry_type, favorite, source, created_at, updated_at, dream_tags(tags(id, name, color))'
 /** Dreams minus any carrying a locked tag. Every read goes here; writes go to `dreams`. */
 const VISIBLE = 'visible_dreams'
 
@@ -276,6 +276,7 @@ export async function importEntries(rows: ImportDraft[]): Promise<{ created: num
       lucidity: row.lucidity,
       induction_method: row.induction_method,
       induction_notes: row.induction_notes,
+      wbtb: row.wbtb,
       entry_type: row.entry_type,
       favorite: row.favorite,
       tagIds: tags.map((t) => t.id),
@@ -316,6 +317,7 @@ export async function restoreDream(d: Dream): Promise<void> {
       lucidity: d.lucidity,
       induction_method: d.induction_method,
       induction_notes: d.induction_notes,
+      wbtb: d.wbtb,
       entry_type: d.entry_type,
       favorite: d.favorite,
       tagIds: d.tags.map((t) => t.id),

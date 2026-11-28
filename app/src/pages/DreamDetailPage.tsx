@@ -176,6 +176,11 @@ export function DreamDetailPage() {
             {dream.induction_method}
           </span>
         )}
+        {dream.wbtb && dream.induction_method !== 'WBTB' && (
+          <span className="chip max-w-full truncate" title={INDUCTION_DESCRIPTIONS.WBTB}>
+            + WBTB
+          </span>
+        )}
         {dream.tags.map((t) => (
           <Link key={t.id} to={`/tag/${t.id}`} className="chip chip-btn max-w-full truncate" style={tagChipStyle(t.color)}>
             {t.name}

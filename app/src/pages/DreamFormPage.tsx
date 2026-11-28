@@ -12,7 +12,7 @@ import { suggestTags, type Suggestion } from '@/lib/autotag'
 import { useSettings } from '@/lib/settings'
 import { useAuth } from '@/lib/auth'
 import { formDraftOpen, readEditDraft, readFormDraft, writeEditDraft, writeFormDraft, type DreamFormDraft } from '@/lib/drafts'
-import { ErrorBox, Field, Segmented, Spinner, UseToday } from '@/components/ui'
+import { ErrorBox, Field, Segmented, Spinner, Switch, UseToday } from '@/components/ui'
 import { TagPicker } from '@/components/TagPicker'
 import { EmotionChips } from '@/components/EmotionChips'
 import { GrowingTextarea } from '@/components/GrowingTextarea'
@@ -26,10 +26,14 @@ interface FormState {
   induction_method: string
   induction_custom: string
   induction_notes: string
+  wbtb: boolean
   entry_type: EntryType
   favorite: boolean
   tags: string[] // names
 }
+
+/** WBTB is a toggle paired with a method, not a method of its own. */
+const METHOD_CHIPS = INDUCTION_METHODS.filter((m) => m !== 'WBTB')
 
 export function DreamFormPage({ mode }: { mode: 'new' | 'edit' }) {
   const { id } = useParams()
@@ -167,6 +171,7 @@ export function DreamFormPage({ mode }: { mode: 'new' | 'edit' }) {
         lucidity: f.lucidity,
         induction_method: induction,
         induction_notes: f.induction_notes.trim() || null,
+        wbtb: f.entry_type === 'dream' && f.wbtb,
         entry_type: f.entry_type,
         favorite: f.favorite,
       }
@@ -294,6 +299,12 @@ export function DreamFormPage({ mode }: { mode: 'new' | 'edit' }) {
           )}
         </div>
 
+        {f.entry_type === 'dream' && (
+          <Field label="Wake back to bed" hint="On if you woke and went back to sleep before this dream. Mark it on non-lucid dreams too, so WBTB nights can be compared.">
+            <Switch checked={f.wbtb} onChange={(v) => set('wbtb', v)} label="WBTB before this dream" />
+          </Field>
+        )}
+
         {f.entry_type === 'dream' && f.lucidity !== 'non-lucid' && (
           <div className="card fade-in" style={{ borderColor: 'color-mix(in srgb, var(--lucid) 35%, transparent)' }}>
             <div className="flex items-center justify-between gap-2 mb-1.5">
@@ -302,7 +313,7 @@ export function DreamFormPage({ mode }: { mode: 'new' | 'edit' }) {
             </div>
             <div>
               <div className="flex flex-wrap gap-1.5">
-                {INDUCTION_METHODS.map((m) => (
+                {METHOD_CHIPS.map((m) => (
                   <button key={m} type="button" className={clsx('chip chip-btn', f.induction_method === m && 'chip-active')} onClick={() => set('induction_method', f.induction_method === m ? '' : m)}>
                     {m}
                   </button>
@@ -323,7 +334,7 @@ export function DreamFormPage({ mode }: { mode: 'new' | 'edit' }) {
             <Field label="Induction notes" className="mt-4">
               <input
                 className="input"
-                placeholder="e.g. Woke at 4am, WBTB for 30 min, counted breaths…"
+                placeholder="e.g. Woke at 4am for 30 min, counted breaths…"
                 value={f.induction_notes}
                 onChange={(e) => set('induction_notes', e.target.value)}
                 onFocus={() => setFieldFocused(true)}
@@ -412,6 +423,7 @@ function emptyForm(): FormState {
     induction_method: '',
     induction_custom: '',
     induction_notes: '',
+    wbtb: false,
     entry_type: 'dream',
     favorite: false,
     tags: [],
@@ -427,6 +439,7 @@ function formSnapshot(f: FormState): string {
     induction_method: f.induction_method,
     induction_custom: f.induction_custom,
     induction_notes: f.induction_notes,
+    wbtb: f.wbtb,
     entry_type: f.entry_type,
     favorite: f.favorite,
     tags: f.tags,
@@ -434,15 +447,19 @@ function formSnapshot(f: FormState): string {
 }
 
 function dreamToForm(d: Dream): FormState {
-  const std = INDUCTION_METHODS.includes(d.induction_method as never)
+  // A dream saved with WBTB as its method opens with the toggle on and no method picked.
+  const oldWbtb = d.induction_method === 'WBTB'
+  const method = oldWbtb ? null : d.induction_method
+  const std = METHOD_CHIPS.includes(method as never)
   return {
     date: d.date,
     title: d.title,
     description: d.description,
     lucidity: d.lucidity,
-    induction_method: d.induction_method ? (std ? d.induction_method : 'other') : '',
-    induction_custom: d.induction_method && !std ? d.induction_method : '',
+    induction_method: method ? (std ? method : 'other') : '',
+    induction_custom: method && !std ? method : '',
     induction_notes: d.induction_notes ?? '',
+    wbtb: !!d.wbtb || oldWbtb,
     entry_type: d.entry_type,
     favorite: d.favorite,
     tags: d.tags.map((t) => t.name),
@@ -461,6 +478,7 @@ function formFromDraft(draft: DreamFormDraft): FormState {
     induction_method: draft.induction_method ?? '',
     induction_custom: draft.induction_custom ?? '',
     induction_notes: draft.induction_notes ?? '',
+    wbtb: !!draft.wbtb,
     entry_type: draft.entry_type === 'note' ? 'note' : 'dream',
     favorite: !!draft.favorite,
     tags: Array.isArray(draft.tags) ? draft.tags.filter((t): t is string => typeof t === 'string') : [],
