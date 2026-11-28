@@ -5,7 +5,8 @@ export const SLEEP_CHECKLIST = [
   { key: 'time_in_bed', label: 'Gave myself 8–8.5 hours in bed', hint: 'A realistic chance at 8 hours of sleep.' },
   { key: 'light', label: 'Outdoor light soon after waking, dim evening', hint: 'Light in the morning, low light at night.' },
   { key: 'caffeine', label: 'No caffeine in the 8 hours before bed', hint: 'Longer if you’re sensitive.' },
-  { key: 'alcohol_exercise', label: 'No alcohol near bedtime, exercise at my usual time', hint: 'Keep exercise timing consistent.' },
+  { key: 'alcohol', label: 'No alcohol near bedtime', hint: 'It breaks up the later-night REM, where dreams run longest.' },
+  { key: 'exercise', label: 'Exercise at my usual time', hint: 'Keep exercise timing consistent. A rest day counts.' },
 ] as const
 
 export type ChecklistKey = (typeof SLEEP_CHECKLIST)[number]['key']
@@ -43,13 +44,22 @@ export function emptySleepLog(date: string): SleepLog {
 
 const COLUMNS = 'id, date, bed_time, wake_time, alarm, wbtb, awakenings, total_sleep_min, rem_min, rested, checklist, notes'
 
+/**
+ * Alcohol and exercise used to share one box (`alcohol_exercise`). A log saved then answers both;
+ * the old key is dropped, so the log is stored the new way the next time it's saved.
+ */
+function splitLegacyChecklist(checklist: Record<string, boolean> | null): SleepLog['checklist'] {
+  const { alcohol_exercise: legacy, ...rest } = checklist ?? {}
+  return legacy === undefined ? rest : { alcohol: legacy, exercise: legacy, ...rest }
+}
+
 /** Postgres returns `HH:MM:SS`; time inputs want `HH:MM`. */
 function normalize(row: SleepLog): SleepLog {
   return {
     ...row,
     bed_time: row.bed_time ? row.bed_time.slice(0, 5) : null,
     wake_time: row.wake_time ? row.wake_time.slice(0, 5) : null,
-    checklist: row.checklist ?? {},
+    checklist: splitLegacyChecklist(row.checklist as Record<string, boolean> | null),
     notes: row.notes ?? '',
   }
 }
