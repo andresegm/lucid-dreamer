@@ -124,13 +124,14 @@ export function DreamsPage() {
         actions={
           <div className="flex items-center gap-2 shrink-0">
             {rows.length > 0 && (
-              <button className="btn" onClick={() => (selecting ? stopSelecting() : setSelecting(true))} aria-pressed={selecting}>
+              <button className="btn" onClick={() => (selecting ? stopSelecting() : setSelecting(true))} aria-pressed={selecting} aria-label={selecting ? 'Done selecting' : 'Select dreams'} title={selecting ? 'Done selecting' : 'Select dreams'}>
                 <CheckSquare size={16} /> <span className="hidden sm:inline">{selecting ? 'Done' : 'Select'}</span>
               </button>
             )}
-            <Link to="/tags" className="btn"><Tags size={16} /> <span className="hidden sm:inline">Tags</span></Link>
-            <button className="btn btn-primary" onClick={() => navigate('/new')}>
-              <Plus size={16} /> New dream
+            <Link to="/tags" className="btn" aria-label="Tags" title="Tags"><Tags size={16} /> <span className="hidden sm:inline">Tags</span></Link>
+            {/* The phone's + button already opens Write now; this one is the full form, so it says so */}
+            <button className="btn btn-primary" onClick={() => navigate('/new')} title="New dream with every field">
+              <Plus size={16} /> <span className="sm:hidden">Full form</span><span className="hidden sm:inline">New dream</span>
             </button>
           </div>
         }

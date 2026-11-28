@@ -67,7 +67,7 @@ export function FilterBar({ filters, onChange, onClear, tags, activeCount }: Pro
 
         <SortMenu value={filters.sort} onChange={(sort) => onChange({ sort })} />
 
-        <button className={clsx('btn shrink-0', open && 'chip-active')} onClick={() => setOpen((o) => !o)}>
+        <button className={clsx('btn shrink-0', open && 'chip-active')} onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={activeCount ? `Filters, ${activeCount} on` : 'Filters'} title="Filters">
           <SlidersHorizontal size={16} />
           <span className="hidden sm:inline">Filters</span>
           {activeCount > 0 && (

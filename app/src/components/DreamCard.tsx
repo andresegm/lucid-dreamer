@@ -14,10 +14,13 @@ export interface CardSelection {
 export function DreamCard({ dream, showPreview, onToggleFavorite, hideDate, selection, highlight }: { dream: Dream; showPreview: boolean; onToggleFavorite?: (d: Dream) => void; hideDate?: boolean; selection?: CardSelection; highlight?: string[] }) {
   const isNote = dream.entry_type === 'note'
   const picked = selection?.picked.has(dream.id) ?? false
+  const showStar = !!onToggleFavorite && !selection
+  // The star sits beside the link, not inside it: a button inside a link is invalid and trips up keyboards and screen readers
   return (
+    <div className="relative group min-w-0 max-w-full">
     <Link
       to={`/dream/${dream.id}`}
-      className={clsx('card card-hover block fade-in group min-w-0 max-w-full overflow-hidden', picked && 'border-[var(--accent)]')}
+      className={clsx('card card-hover block fade-in min-w-0 max-w-full overflow-hidden', picked && 'border-[var(--accent)]')}
       onClick={selection ? (e) => { e.preventDefault(); selection.onToggle(dream) } : undefined}
       role={selection ? 'checkbox' : undefined}
       aria-checked={selection ? picked : undefined}
@@ -34,21 +37,8 @@ export function DreamCard({ dream, showPreview, onToggleFavorite, hideDate, sele
         )}
         {!hideDate && <DateBadge iso={dream.date} />}
         <div className="min-w-0 flex-1 overflow-hidden">
-          <div className="flex items-start gap-2 min-w-0">
+          <div className={clsx('flex items-start gap-2 min-w-0', showStar && 'pr-6')}>
             <h3 className="font-semibold leading-snug flex-1 min-w-0 truncate"><Highlight text={dream.title || 'Untitled'} terms={highlight} /></h3>
-            {onToggleFavorite && !selection && (
-              <button
-                className={clsx('shrink-0 -m-1 p-1 rounded-lg transition-colors', dream.favorite ? 'text-lucid' : 'text-faint opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-60 hover:text-fg')}
-                onClick={(e) => {
-                  e.preventDefault()
-                  e.stopPropagation()
-                  onToggleFavorite(dream)
-                }}
-                aria-label={dream.favorite ? 'Unfavorite' : 'Favorite'}
-              >
-                <Star size={16} className={dream.favorite ? 'fill-current' : ''} />
-              </button>
-            )}
           </div>
           <div className="flex flex-wrap items-center gap-1.5 mt-1.5 min-w-0">
             {isNote ? (
@@ -70,6 +60,19 @@ export function DreamCard({ dream, showPreview, onToggleFavorite, hideDate, sele
         </div>
       </div>
     </Link>
+    {showStar && (
+      <button
+        type="button"
+        className={clsx('absolute p-1 rounded-lg transition-colors', dream.favorite ? 'text-lucid' : 'text-faint opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-60 hover:text-fg')}
+        style={{ top: 'calc(var(--card-pad) - .25rem)', right: 'calc(var(--card-pad) - .25rem)' }}
+        onClick={() => onToggleFavorite!(dream)}
+        aria-label={dream.favorite ? `Unfavorite ${dream.title || 'dream'}` : `Favorite ${dream.title || 'dream'}`}
+        aria-pressed={dream.favorite}
+      >
+        <Star size={16} className={dream.favorite ? 'fill-current' : ''} />
+      </button>
+    )}
+    </div>
   )
 }
 
