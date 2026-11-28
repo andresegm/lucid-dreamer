@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
+import { Spinner } from '@/components/ui'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { BedDouble, BookOpen, ChartPie, GraduationCap, Home, LogOut, Menu, Moon, Plus, Settings, Tags, Target } from 'lucide-react'
 import clsx from 'clsx'
@@ -20,15 +21,16 @@ const SIDEBAR = [
   { to: '/settings', label: 'Settings', icon: Settings },
 ]
 
+/** Practice gets the slot over Stats: it's what you act on each day, Stats is what you look back at. */
 const MOBILE = [
   { to: '/', label: 'Home', icon: Home, end: true },
   { to: '/dreams', label: 'Dreams', icon: BookOpen },
-  { to: '/stats', label: 'Stats', icon: ChartPie },
+  { to: '/practice', label: 'Practice', icon: Target },
 ]
 
 /** Everything the phone bar has no room for. */
 const MORE = [
-  { to: '/practice', label: 'Practice', icon: Target },
+  { to: '/stats', label: 'Stats', icon: ChartPie },
   { to: '/sleep', label: 'Sleep', icon: BedDouble },
   { to: '/tags', label: 'Tags', icon: Tags },
   { to: '/learn', label: 'Learn', icon: GraduationCap },
@@ -97,7 +99,10 @@ export function Layout() {
         style={{ paddingBottom: hideMobileNav ? `max(1rem, var(--keyboard-inset, 0px))` : undefined }}
       >
         {session && !writing && <OutboxBanner userId={session.user.id} />}
-        <Outlet />
+        {/* Inside the layout, so the nav stays put while a page's code loads */}
+        <Suspense fallback={<div className="min-h-[40vh] flex items-center justify-center text-muted"><Spinner /></div>}>
+          <Outlet />
+        </Suspense>
       </main>
 
       {session && !writing && (

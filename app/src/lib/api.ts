@@ -1,6 +1,7 @@
 import { supabase } from './supabase'
 import type { Dream, DreamFilters, DreamInput, DreamLite, Tag } from './types'
 import { searchTerms } from './format'
+import { DREAMS_CHANGED } from './toast'
 
 const DREAM_SELECT =
   'id, date, title, description, lucidity, induction_method, induction_notes, wbtb, entry_type, favorite, source, created_at, updated_at, dream_tags(tags(id, name, color))'
@@ -163,7 +164,33 @@ async function fetchDreamAtOffset(offset: number): Promise<Dream | null> {
   return data ? mapDream(data) : null
 }
 
-export async function fetchAllLite(): Promise<DreamLite[]> {
+/**
+ * One copy of the light journal, shared by Home, Stats, Practice and Sleep instead of each page
+ * downloading every entry again. Every write below drops it, and so does a change announced
+ * elsewhere (undo, an offline save uploading). The minute's limit only covers writes from another device.
+ */
+let journal: { at: number; promise: Promise<DreamLite[]> } | null = null
+const JOURNAL_TTL_MS = 60_000
+
+export function dropJournal() {
+  journal = null
+}
+if (typeof window !== 'undefined') window.addEventListener(DREAMS_CHANGED, dropJournal)
+// Never hand one account's journal to the next one signed in on this device
+supabase.auth.onAuthStateChange((event) => {
+  if (event === 'SIGNED_IN' || event === 'SIGNED_OUT' || event === 'USER_UPDATED') dropJournal()
+})
+
+/** Read-only: the same array is handed to every caller. */
+export function fetchAllLite(): Promise<DreamLite[]> {
+  if (journal && Date.now() - journal.at < JOURNAL_TTL_MS) return journal.promise
+  const promise = loadAllLite()
+  journal = { at: Date.now(), promise }
+  promise.catch(() => { if (journal?.promise === promise) journal = null })
+  return promise
+}
+
+async function loadAllLite(): Promise<DreamLite[]> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const data = await fetchEvery<any>((from, to) =>
     supabase
@@ -220,12 +247,14 @@ export async function ensureTags(names: string[]): Promise<Tag[]> {
 }
 
 async function setDreamTags(dreamId: string, tagIds: string[]) {
+  dropJournal()
   const { error: delErr } = await supabase.from('dream_tags').delete().eq('dream_id', dreamId)
   if (delErr) throw delErr
   if (tagIds.length) {
     const { error } = await supabase.from('dream_tags').insert(tagIds.map((tag_id) => ({ dream_id: dreamId, tag_id })))
     if (error) throw error
   }
+  dropJournal()
 }
 
 /**
@@ -298,12 +327,14 @@ export async function updateDream(id: string, input: DreamInput): Promise<Dream 
 
 export async function deleteDream(id: string): Promise<void> {
   const { error } = await supabase.from('dreams').delete().eq('id', id)
+  dropJournal()
   if (error) throw error
 }
 
 export async function deleteDreams(ids: string[]): Promise<void> {
   if (!ids.length) return
   const { error } = await supabase.from('dreams').delete().in('id', ids)
+  dropJournal()
   if (error) throw error
 }
 
@@ -330,16 +361,19 @@ export async function restoreDream(d: Dream): Promise<void> {
 
 export async function setFavorite(id: string, favorite: boolean): Promise<void> {
   const { error } = await supabase.from('dreams').update({ favorite }).eq('id', id)
+  dropJournal()
   if (error) throw error
 }
 
 export async function renameTag(id: string, name: string): Promise<void> {
   const { error } = await supabase.from('tags').update({ name }).eq('id', id)
+  dropJournal()
   if (error) throw error
 }
 
 export async function deleteTag(id: string): Promise<void> {
   const { error } = await supabase.from('tags').delete().eq('id', id)
+  dropJournal()
   if (error) throw error
 }
 
@@ -350,6 +384,8 @@ export async function setTagColor(id: string, color: string | null): Promise<voi
 
 export async function setTagLocked(id: string, locked: boolean): Promise<void> {
   const { error } = await supabase.from('tags').update({ locked }).eq('id', id)
+  // Locking hides that tag's dreams from the journal
+  dropJournal()
   if (error) throw error
 }
 
@@ -362,6 +398,7 @@ export async function mergeTags(fromId: string, intoId: string): Promise<void> {
   const ids = Array.from(new Set(data.map((r) => r.dream_id)))
   await appendDreamTags(ids.map((dream_id) => ({ dream_id, tag_id: intoId })))
   const { error: delErr } = await supabase.from('tags').delete().eq('id', fromId)
+  dropJournal()
   if (delErr) throw delErr
 }
 
@@ -428,6 +465,7 @@ export async function appendDreamTags(rows: { dream_id: string; tag_id: string }
     const { error } = await supabase
       .from('dream_tags')
       .upsert(chunk, { onConflict: 'dream_id,tag_id', ignoreDuplicates: true })
+    dropJournal()
     if (error) throw error
   }
 }

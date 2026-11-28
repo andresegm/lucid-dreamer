@@ -1,3 +1,4 @@
+import { lazy, Suspense, type ComponentType } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { SettingsProvider } from '@/lib/settings'
 import { AuthProvider, useAuth } from '@/lib/auth'
@@ -8,18 +9,55 @@ import { LoginPage } from '@/pages/LoginPage'
 import { DashboardPage } from '@/pages/DashboardPage'
 import { DreamsPage } from '@/pages/DreamsPage'
 import { DreamDetailPage } from '@/pages/DreamDetailPage'
-import { DreamFormPage } from '@/pages/DreamFormPage'
-import { StatsPage } from '@/pages/StatsPage'
-import { TagsPage } from '@/pages/TagsPage'
-import { TagPage } from '@/pages/TagPage'
-import { SettingsPage } from '@/pages/SettingsPage'
 import { CapturePage } from '@/pages/CapturePage'
-import { LearnPage } from '@/pages/LearnPage'
-import { SleepPage } from '@/pages/SleepPage'
-import { PracticePage } from '@/pages/PracticePage'
-import { NightPage } from '@/pages/NightPage'
 import { Spinner } from '@/components/ui'
 import { ErrorBoundary } from '@/lib/monitoring'
+
+const RELOADED = 'ldj.chunkReload'
+
+/**
+ * A page loaded on first visit. After a deploy, a tab still running the old build asks for files that
+ * no longer exist; reload once to pick up the new build instead of showing the crash screen.
+ */
+function page<M, K extends keyof M>(load: () => Promise<M>, name: K) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  type Page = M[K] & ComponentType<any>
+  return lazy<Page>(async () => {
+    try {
+      const m = await load()
+      try { sessionStorage.removeItem(RELOADED) } catch { /* ignore */ }
+      return { default: m[name] as Page }
+    } catch (e) {
+      let reloaded = false
+      try { reloaded = sessionStorage.getItem(RELOADED) === '1'; sessionStorage.setItem(RELOADED, '1') } catch { /* ignore */ }
+      if (!reloaded) {
+        window.location.reload()
+        return new Promise<never>(() => {})
+      }
+      throw e
+    }
+  })
+}
+
+// The morning path (Home → Write now → the saved dream) ships in the first download.
+// Everything else, Stats and its charting library above all, loads when first opened.
+const DreamFormPage = page(() => import('@/pages/DreamFormPage'), 'DreamFormPage')
+const StatsPage = page(() => import('@/pages/StatsPage'), 'StatsPage')
+const TagsPage = page(() => import('@/pages/TagsPage'), 'TagsPage')
+const TagPage = page(() => import('@/pages/TagPage'), 'TagPage')
+const SettingsPage = page(() => import('@/pages/SettingsPage'), 'SettingsPage')
+const LearnPage = page(() => import('@/pages/LearnPage'), 'LearnPage')
+const SleepPage = page(() => import('@/pages/SleepPage'), 'SleepPage')
+const PracticePage = page(() => import('@/pages/PracticePage'), 'PracticePage')
+const NightPage = page(() => import('@/pages/NightPage'), 'NightPage')
+
+function PageLoading() {
+  return (
+    <div className="min-h-[40vh] flex items-center justify-center text-muted">
+      <Spinner />
+    </div>
+  )
+}
 
 function Gate() {
   const { session, loading, recovery } = useAuth()
@@ -58,7 +96,7 @@ function Gate() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
       {/* Outside the layout: nothing on screen at 4 a.m. but the session */}
-      <Route path="/night" element={<NightPage />} />
+      <Route path="/night" element={<Suspense fallback={<PageLoading />}><NightPage /></Suspense>} />
       <Route path="/login" element={<Navigate to="/" replace />} />
     </Routes>
   )
