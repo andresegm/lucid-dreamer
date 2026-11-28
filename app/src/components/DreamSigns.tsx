@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Eye } from 'lucide-react'
+import { ChevronDown, Eye } from 'lucide-react'
+import clsx from 'clsx'
 import {
   fetchSignDreams, fetchSignScan, runSignScan,
   SIGN_CATEGORY_LABELS, SIGN_SCAN_SIZES, visibleSigns,
@@ -8,6 +9,9 @@ import {
 } from '@/lib/signScan'
 import { fmtDate, fmtDateRange } from '@/lib/format'
 import { Segmented, Skeleton, Spinner } from '@/components/ui'
+
+/** Signs shown before "Show all". */
+const COLLAPSED = 4
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String((e as { message?: unknown })?.message ?? e))
 
@@ -19,6 +23,7 @@ export function DreamSigns() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [open, setOpen] = useState<number | null>(null)
+  const [showAll, setShowAll] = useState(false)
 
   async function show(next: SignScan) {
     setScan(next)
@@ -106,42 +111,58 @@ export function DreamSigns() {
       ) : result.signs.length === 0 ? (
         <p className="text-sm text-muted mt-4">Nothing recurring stood out in those {result.dream_count} dreams. Try again after a few more nights.</p>
       ) : (
+        <>
         <ol className="mt-4 grid gap-2">
-          {signs.map((s, i) => {
+          {(showAll ? signs : signs.slice(0, COLLAPSED)).map((s, i) => {
             const dreams = s.dream_ids.map((id) => refs.get(id)).filter((d): d is SignDreamRef => !!d)
             const expanded = open === i
             return (
-              <li key={`${s.name}-${i}`} className="rounded-xl border" style={{ borderColor: 'var(--border)', padding: '.7rem .85rem' }}>
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="font-medium">{s.name}</span>
-                  <span className="chip">{SIGN_CATEGORY_LABELS[s.category] ?? s.category}</span>
-                  <button
-                    type="button"
-                    className="chip chip-btn ml-auto tabular-nums"
-                    aria-expanded={expanded}
-                    disabled={dreams.length === 0}
-                    onClick={() => setOpen(expanded ? null : i)}
-                  >
-                    {s.dream_ids.length} {s.dream_ids.length === 1 ? 'dream' : 'dreams'}
-                  </button>
-                </div>
-                <p className="text-sm text-muted mt-1.5">{s.detail}</p>
-                {s.cue && <p className="text-sm mt-1.5">{s.cue}</p>}
+              <li key={`${s.name}-${i}`} className="rounded-xl border" style={{ borderColor: 'var(--border)' }}>
+                {/* The cue is what you act on, so it's always shown; the why and the dreams open on tap */}
+                <button
+                  type="button"
+                  className="w-full text-left flex items-start gap-2 rounded-xl"
+                  style={{ padding: '.7rem .85rem' }}
+                  aria-expanded={expanded}
+                  onClick={() => setOpen(expanded ? null : i)}
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <span className="font-medium">{s.name}</span>
+                      <span className="chip">{SIGN_CATEGORY_LABELS[s.category] ?? s.category}</span>
+                      <span className="text-xs text-faint tabular-nums">{s.dream_ids.length} {s.dream_ids.length === 1 ? 'dream' : 'dreams'}</span>
+                    </div>
+                    {s.cue && <p className="text-sm text-muted mt-1">{s.cue}</p>}
+                  </div>
+                  <ChevronDown size={16} className={clsx('text-faint shrink-0 mt-0.5 transition-transform', expanded && 'rotate-180')} aria-hidden />
+                </button>
                 {expanded && (
-                  <ul className="mt-2 grid gap-0.5">
-                    {dreams.map((d) => (
-                      <li key={d.id}>
-                        <Link to={`/dream/${d.id}`} className="text-sm text-accent hover:underline">
-                          {d.title || 'Untitled'} <span className="text-faint">· {fmtDate(d.date, 'MMM d')}</span>
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
+                  <div className="px-[.85rem] pb-3 -mt-1 fade-in">
+                    <p className="text-sm">{s.detail}</p>
+                    {dreams.length > 0 && (
+                      <ul className="mt-2 grid gap-0.5">
+                        {dreams.map((d) => (
+                          <li key={d.id}>
+                            <Link to={`/dream/${d.id}`} className="text-sm text-fg underline decoration-[var(--accent)] underline-offset-2 hover:decoration-[var(--text)]">
+                              {d.title || 'Untitled'}
+                            </Link>
+                            <span className="text-sm text-faint"> · {fmtDate(d.date, 'MMM d')}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
                 )}
               </li>
             )
           })}
         </ol>
+        {signs.length > COLLAPSED && (
+          <button type="button" className="btn btn-ghost text-sm mt-2" onClick={() => { setShowAll((v) => !v); setOpen(null) }}>
+            {showAll ? 'Show fewer' : `Show all ${signs.length} signs`}
+          </button>
+        )}
+        </>
       )}
 
       {hidden > 0 && !reading && (

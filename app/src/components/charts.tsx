@@ -1,4 +1,4 @@
-import { Bar, BarChart, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Bar, BarChart, Cell, ComposedChart, Line, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { ReactNode } from 'react'
 
 export interface Slice { name: string; value: number; color: string }
@@ -85,6 +85,56 @@ export function StackedBars({ data, series, height = 220 }: { data: StackedPoint
           ))}
         </BarChart>
       </ResponsiveContainer>
+    </div>
+  )
+}
+
+export interface TrendPoint { label: string; lucid: number; semi: number; non: number; rate: number | null }
+
+/**
+ * Dreams per period as stacked bars (counts, left axis) with the lucid share as a line (right axis, 0–100%).
+ * Counts alone hide the rate: a month of many non-lucid dreams looks like progress.
+ */
+export function TrendChart({ data, colors, height = 260 }: { data: TrendPoint[]; colors: { lucid: string; semi: string; non: string; rate: string }; height?: number }) {
+  return (
+    <div style={{ height }}>
+      <ResponsiveContainer width="100%" height="100%">
+        <ComposedChart data={data} margin={{ top: 6, right: -14, left: -22, bottom: 0 }} barCategoryGap="28%">
+          <XAxis dataKey="label" tick={{ fontSize: 11, fill: 'var(--text-faint)' }} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={18} />
+          <YAxis yAxisId="n" tick={{ fontSize: 11, fill: 'var(--text-faint)' }} axisLine={false} tickLine={false} allowDecimals={false} />
+          <YAxis yAxisId="rate" orientation="right" domain={[0, 100]} ticks={[0, 50, 100]} tickFormatter={(v) => `${v}%`} tick={{ fontSize: 11, fill: 'var(--text-faint)' }} axisLine={false} tickLine={false} />
+          <Tooltip cursor={{ fill: 'color-mix(in srgb, var(--accent) 10%, transparent)' }} content={<TrendTip />} />
+          <Bar yAxisId="n" dataKey="non" name="Non-lucid" stackId="a" fill={colors.non} isAnimationActive />
+          <Bar yAxisId="n" dataKey="semi" name="Semi-lucid" stackId="a" fill={colors.semi} isAnimationActive />
+          <Bar yAxisId="n" dataKey="lucid" name="Lucid" stackId="a" fill={colors.lucid} radius={[5, 5, 0, 0]} isAnimationActive />
+          <Line yAxisId="rate" dataKey="rate" name="Lucid share" type="linear" stroke={colors.rate} strokeWidth={2} dot={{ r: 2.5, fill: colors.rate, strokeWidth: 0 }} activeDot={{ r: 4 }} connectNulls={false} isAnimationActive />
+        </ComposedChart>
+      </ResponsiveContainer>
+    </div>
+  )
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function TrendTip({ active, payload, label }: any) {
+  if (!active || !payload?.length) return null
+  const p = payload[0].payload as TrendPoint
+  const total = p.lucid + p.semi + p.non
+  const rows = [
+    { name: 'Lucid', value: p.lucid, color: 'var(--lucid)' },
+    { name: 'Semi-lucid', value: p.semi, color: 'var(--semi)' },
+    { name: 'Non-lucid', value: p.non, color: 'var(--nonlucid)' },
+  ].filter((r) => r.value > 0)
+  return (
+    <div className="card text-xs shadow-xl" style={{ padding: '.5rem .7rem' }}>
+      <div className="font-medium mb-1">{label} · {total} {total === 1 ? 'dream' : 'dreams'}</div>
+      {rows.map((r) => (
+        <div key={r.name} className="flex items-center gap-2">
+          <span className="h-2 w-2 rounded-full" style={{ background: r.color }} />
+          <span className="text-muted">{r.name}</span>
+          <span className="ml-auto tabular-nums pl-3">{r.value}</span>
+        </div>
+      ))}
+      {p.rate != null && <div className="text-muted mt-1 tabular-nums">{p.rate}% lucid or semi</div>}
     </div>
   )
 }

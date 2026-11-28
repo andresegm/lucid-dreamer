@@ -1,9 +1,9 @@
-import { differenceInCalendarDays, format, parseISO, startOfMonth, startOfYear, subDays } from 'date-fns'
-import { parseLocalISO } from './format'
+import { addDays, differenceInCalendarDays, format, parseISO, startOfMonth, startOfWeek, startOfYear, subDays } from 'date-fns'
+import { localISO, parseLocalISO } from './format'
 import type { DreamLite, Lucidity } from './types'
 
 export type Range = 'all' | '1y' | '6m' | '3m' | '30d' | '7d'
-export type Granularity = 'month' | 'year'
+export type Granularity = 'week' | 'month' | 'year'
 
 export function rangeStart(r: Range, now = new Date()): Date | null {
   switch (r) {
@@ -19,8 +19,8 @@ export function rangeStart(r: Range, now = new Date()): Date | null {
 export interface StatsInput {
   dreams: DreamLite[]
   range: Range
+  /** Notes count as remembered mornings for streaks. */
   includeNotes: boolean
-  series: Record<Lucidity, boolean>
 }
 
 export interface Streaks {
@@ -95,54 +95,66 @@ export function computeStreaks(dates: string[], today = new Date()): Streaks {
   return { current, longest, lastEntry: days[days.length - 1], longestStart, longestEnd }
 }
 
-export function computeStats({ dreams, range, includeNotes, series }: StatsInput) {
+/** Lucid or semi-lucid; semi-lucid counts as lucid across Stats, Practice and Sleep. */
+export const isLucid = (d: Pick<DreamLite, 'lucidity'>) => d.lucidity !== 'non-lucid'
+
+export function computeStats({ dreams, range, includeNotes }: StatsInput) {
   const start = rangeStart(range)
   const inRange = dreams.filter((d) => (includeNotes || d.entry_type === 'dream') && (!start || parseISO(d.date) >= start))
   const onlyDreams = inRange.filter((d) => d.entry_type === 'dream')
-  const shown = onlyDreams.filter((d) => series[d.lucidity])
 
   const byLucidity: Record<Lucidity, number> = { 'non-lucid': 0, 'semi-lucid': 0, lucid: 0 }
   for (const d of onlyDreams) byLucidity[d.lucidity]++
   const lucidCount = byLucidity.lucid + byLucidity['semi-lucid']
 
   const induction = new Map<string, number>()
-  for (const d of onlyDreams) if (d.lucidity !== 'non-lucid') induction.set(d.induction_method ?? 'Unspecified', (induction.get(d.induction_method ?? 'Unspecified') ?? 0) + 1)
+  for (const d of onlyDreams) if (isLucid(d)) induction.set(d.induction_method ?? 'Unspecified', (induction.get(d.induction_method ?? 'Unspecified') ?? 0) + 1)
 
   // span → choose granularity
-  const first = shown.length ? parseISO(shown[0].date) : null
-  const last = shown.length ? parseISO(shown[shown.length - 1].date) : null
+  const first = onlyDreams.length ? parseISO(onlyDreams[0].date) : null
+  const last = onlyDreams.length ? parseISO(onlyDreams[onlyDreams.length - 1].date) : null
   const spanDays = first && last ? differenceInCalendarDays(last, first) : 0
-  const autoGranularity: Granularity = spanDays > 365 * 3 ? 'year' : 'month'
+  // Short ranges get weeks: a month bucket would draw a 7-day range as one bar
+  const autoGranularity: Granularity = range === '7d' || range === '30d' || range === '3m' ? 'week' : spanDays > 365 * 3 ? 'year' : 'month'
 
   const weekday = Array.from({ length: 7 }, (_, i) => ({ label: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][i], total: 0, lucid: 0 }))
-  for (const d of shown) {
+  for (const d of onlyDreams) {
     const w = parseISO(d.date).getDay()
     weekday[w].total++
-    if (d.lucidity !== 'non-lucid') weekday[w].lucid++
+    if (isLucid(d)) weekday[w].lucid++
   }
-
-  const tagCounts = new Map<string, { id: string; name: string; n: number; lucid: number }>()
-  for (const d of shown) for (const t of d.tags) {
-    const e = tagCounts.get(t.id) ?? { id: t.id, name: t.name, n: 0, lucid: 0 }
-    e.n++
-    if (d.lucidity !== 'non-lucid') e.lucid++
-    tagCounts.set(t.id, e)
-  }
-  const topTags = Array.from(tagCounts.values()).sort((a, b) => b.n - a.n).slice(0, 10)
-  const pairs = tagPairs(shown, shown.length >= 80 ? 3 : 2, 12)
 
   const streaks = computeStreaks(inRange.map((d) => d.date))
+  const mornings = new Set(inRange.map((d) => d.date)).size
 
-  // words/week style rate: entries per week over the covered span
-  const covered = first && last ? Math.max(7, differenceInCalendarDays(new Date(), start ?? first) + 1) : 0
-  const perWeek = covered ? (onlyDreams.length / covered) * 7 : 0
+  return { inRange, onlyDreams, byLucidity, lucidCount, induction, autoGranularity, weekday, streaks, mornings }
+}
 
-  // best month
-  const monthCounts = new Map<string, number>()
-  for (const d of onlyDreams) monthCounts.set(d.date.slice(0, 7), (monthCounts.get(d.date.slice(0, 7)) ?? 0) + 1)
-  const bestMonth = Array.from(monthCounts.entries()).sort((a, b) => b[1] - a[1])[0] ?? null
+/** Most used tags in `dreams`, leaving out names in `skip` (lowercase). */
+export function topTags(dreams: DreamLite[], skip: Set<string>, limit = 10) {
+  const counts = new Map<string, { id: string; name: string; n: number }>()
+  for (const d of dreams) for (const t of d.tags) {
+    if (skip.has(t.name.toLowerCase())) continue
+    const e = counts.get(t.id) ?? { id: t.id, name: t.name, n: 0 }
+    e.n++
+    counts.set(t.id, e)
+  }
+  return [...counts.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name)).slice(0, limit)
+}
 
-  return { inRange, onlyDreams, shown, byLucidity, lucidCount, induction, autoGranularity, weekday, topTags, pairs, streaks, perWeek, bestMonth, favorites: onlyDreams.filter((d) => d.favorite).length }
+/** Share of the last `days` mornings (today included) with an entry. */
+export function recallRate(dates: Iterable<string>, days: number, today: string): { mornings: number; days: number } {
+  const from = localISO(subDays(parseLocalISO(today), days - 1))
+  const set = new Set<string>()
+  for (const d of dates) if (d >= from && d <= today) set.add(d)
+  return { mornings: set.size, days }
+}
+
+/** The most recent lucid or semi-lucid dream's date. */
+export function lastLucidDate(dreams: DreamLite[]): string | null {
+  let last: string | null = null
+  for (const d of dreams) if (d.entry_type === 'dream' && isLucid(d) && (!last || d.date > last)) last = d.date
+  return last
 }
 
 export interface TagPair {
@@ -152,8 +164,12 @@ export interface TagPair {
   lift: number
 }
 
-/** Pairs that show up together more often than chance. Lift 2 = twice the independent rate. */
-export function tagPairs(shown: DreamLite[], minTogether = 3, limit = 12): TagPair[] {
+/**
+ * Pairs that show up together more often than chance. Lift 2 = twice the independent rate.
+ * Ranked by lift weighted by how many dreams share the pair, so two rare tags that met
+ * three times don't outrank a pair that runs through dozens of dreams.
+ */
+export function tagPairs(shown: DreamLite[], minTogether = 3, limit = 12, skip: Set<string> = new Set()): TagPair[] {
   const n = shown.length
   if (n < 8) return []
   const counts = new Map<string, { id: string; name: string; n: number }>()
@@ -162,7 +178,7 @@ export function tagPairs(shown: DreamLite[], minTogether = 3, limit = 12): TagPa
   for (const d of shown) {
     const seen = new Set<string>()
     const tags = d.tags.filter((t) => {
-      if (seen.has(t.id)) return false
+      if (seen.has(t.id) || skip.has(t.name.toLowerCase())) return false
       seen.add(t.id)
       return true
     })
@@ -191,7 +207,8 @@ export function tagPairs(shown: DreamLite[], minTogether = 3, limit = 12): TagPa
     if (lift < 1.25) continue
     out.push({ a: { id: a.id, name: a.name }, b: { id: b.id, name: b.name }, together: both, lift })
   }
-  return out.sort((x, y) => y.lift - x.lift || y.together - x.together).slice(0, limit)
+  const score = (p: TagPair) => p.together * Math.log2(p.lift)
+  return out.sort((x, y) => score(y) - score(x) || y.together - x.together).slice(0, limit)
 }
 
 export function trendSeries(shown: DreamLite[], granularity: Granularity, range: Range) {
@@ -199,14 +216,18 @@ export function trendSeries(shown: DreamLite[], granularity: Granularity, range:
   const start = rangeStart(range) ?? (shown.length ? parseISO(shown[0].date) : new Date())
   const buckets = new Map<string, { label: string; lucid: number; semi: number; non: number }>()
   const now = new Date()
-  const cursor = granularity === 'year' ? startOfYear(start) : startOfMonth(start)
-  const key = (d: Date) => (granularity === 'year' ? format(d, 'yyyy') : format(d, 'yyyy-MM'))
-  const label = (d: Date) => (granularity === 'year' ? format(d, 'yyyy') : format(d, 'MMM yy'))
-  const c = new Date(cursor)
+  const weekOf = (d: Date) => startOfWeek(d, { weekStartsOn: 1 })
+  const cursor = granularity === 'year' ? startOfYear(start) : granularity === 'week' ? weekOf(start) : startOfMonth(start)
+  const key = (d: Date) => (granularity === 'year' ? format(d, 'yyyy') : granularity === 'week' ? format(weekOf(d), 'yyyy-MM-dd') : format(d, 'yyyy-MM'))
+  // "Nov ’26", not "Nov 26", which reads as a date
+  const label = (d: Date) => (granularity === 'year' ? format(d, 'yyyy') : granularity === 'week' ? format(d, 'MMM d') : format(d, "MMM ''yy"))
+  let c = new Date(cursor)
   let guard = 0
-  while (c <= now && guard++ < 600) {
+  // ~900 weeks since 2009; the guard only stops a runaway loop
+  while (c <= now && guard++ < 1500) {
     buckets.set(key(c), { label: label(c), lucid: 0, semi: 0, non: 0 })
     if (granularity === 'year') c.setFullYear(c.getFullYear() + 1)
+    else if (granularity === 'week') c = addDays(c, 7)
     else c.setMonth(c.getMonth() + 1)
   }
   for (const d of shown) {
@@ -217,5 +238,13 @@ export function trendSeries(shown: DreamLite[], granularity: Granularity, range:
     else if (d.lucidity === 'semi-lucid') b.semi++
     else b.non++
   }
-  return Array.from(buckets.values())
+  // Lucid share per bucket. Null below a handful of dreams (one lucid dream alone would read as 100%),
+  // so the line breaks there instead of swinging.
+  return Array.from(buckets.values()).map((b) => {
+    const total = b.lucid + b.semi + b.non
+    return { ...b, rate: total >= MIN_FOR_RATE ? Math.round(((b.lucid + b.semi) / total) * 100) : null }
+  })
 }
+
+/** Dreams a period needs before its lucid share is plotted. */
+export const MIN_FOR_RATE = 5

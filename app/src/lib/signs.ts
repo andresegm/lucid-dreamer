@@ -7,8 +7,9 @@ import { parseLocalISO } from './format'
  */
 export interface DreamSign { id: string; name: string; dreams: number }
 
-/** Tags about technique rather than dream content. */
-const NOT_SIGNS = new Set(['reality check', 'false awakening', 'sleep paralysis', 'lucid', ...INDUCTION_METHODS.map((m) => m.toLowerCase())])
+/** Tags about technique rather than dream content (lowercase). */
+export const TECHNIQUE_TAGS = new Set(['reality check', 'false awakening', 'sleep paralysis', 'lucid', ...INDUCTION_METHODS.map((m) => m.toLowerCase())])
+const NOT_SIGNS = TECHNIQUE_TAGS
 
 /** Your most used content tags, most frequent first. A tag needs two dreams to count as recurring. */
 export function signsFromTags(tags: Tag[], limit = 8): DreamSign[] {

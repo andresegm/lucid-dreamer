@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import type { Lucidity, SortOrder } from './types'
+import type { SortOrder } from './types'
 import type { Granularity, Range } from './stats'
 import { fetchProfile, saveProfile } from './api'
 import { configError, supabase } from './supabase'
@@ -41,11 +41,15 @@ export interface Settings {
 
 export interface StatsPrefs {
   range: Range
+  /** Count notes as remembered mornings (streaks, recall rate, calendar). */
   includeNotes: boolean
-  series: Record<Lucidity, boolean>
   granularity: Granularity | 'auto'
   panel: StatsPanel
+  /** Patterns tab: every dream, or only lucid and semi-lucid ones. */
+  patternsScope: PatternsScope
 }
+
+export type PatternsScope = 'all' | 'lucid'
 
 export const ACCENT_PRESETS: { name: string; hex: string }[] = [
   { name: 'Violet', hex: '#7c6cf6' },
@@ -84,9 +88,9 @@ export const DEFAULT_SETTINGS: Settings = {
 export const DEFAULT_STATS_PREFS: StatsPrefs = {
   range: 'all',
   includeNotes: false,
-  series: { lucid: true, 'semi-lucid': true, 'non-lucid': true },
   granularity: 'auto',
   panel: 'lucid',
+  patternsScope: 'all',
 }
 
 const KEY = 'ldj.settings.v1'
@@ -107,9 +111,13 @@ function mergeSettings(raw: unknown): Settings {
 }
 
 function mergeStats(raw: unknown): StatsPrefs {
-  if (!isRecord(raw)) return { ...DEFAULT_STATS_PREFS, series: { ...DEFAULT_STATS_PREFS.series } }
-  const series = isRecord(raw.series) ? { ...DEFAULT_STATS_PREFS.series, ...(raw.series as Partial<Record<Lucidity, boolean>>) } : { ...DEFAULT_STATS_PREFS.series }
-  return { ...DEFAULT_STATS_PREFS, ...(raw as Partial<StatsPrefs>), series }
+  if (!isRecord(raw)) return { ...DEFAULT_STATS_PREFS }
+  // `series` (lucidity chips, since removed) may still be in saved prefs; it's dropped here
+  const { series: _old, ...rest } = raw
+  void _old
+  const merged = { ...DEFAULT_STATS_PREFS, ...(rest as Partial<StatsPrefs>) }
+  if (merged.patternsScope !== 'all' && merged.patternsScope !== 'lucid') merged.patternsScope = 'all'
+  return merged
 }
 
 function hasKeys(v: unknown): boolean {
@@ -128,7 +136,7 @@ function loadStats(): StatsPrefs {
   try {
     return mergeStats(JSON.parse(localStorage.getItem(STATS_KEY) ?? 'null'))
   } catch {
-    return { ...DEFAULT_STATS_PREFS, series: { ...DEFAULT_STATS_PREFS.series } }
+    return { ...DEFAULT_STATS_PREFS }
   }
 }
 
@@ -248,7 +256,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
 
   const update = useCallback((patch: Partial<Settings>) => setSettings((s) => ({ ...s, ...patch })), [])
   const updateStats = useCallback((patch: Partial<StatsPrefs>) => {
-    setStatsPrefs((s) => ({ ...s, ...patch, series: patch.series ?? s.series }))
+    setStatsPrefs((s) => ({ ...s, ...patch }))
   }, [])
   // "Reset appearance" only: the passcode, reminder times and tonight's intention are not looks
   const reset = useCallback(() => setSettings((s) => ({
