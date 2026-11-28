@@ -6,7 +6,7 @@ import { ensureTags, fetchDream, fetchTags, updateDream } from '@/lib/api'
 import { isOfflineError, saveNewDream } from '@/lib/outbox'
 import { showToast } from '@/lib/toast'
 import { INDUCTION_DESCRIPTIONS, INDUCTION_METHODS, LUCIDITY_OPTIONS, type Dream, type EntryType, type Lucidity, type Tag } from '@/lib/types'
-import { todayISO, wordCount } from '@/lib/format'
+import { titleFromDump, todayISO, wordCount } from '@/lib/format'
 import { appendTranscript } from '@/lib/voice'
 import { suggestTags, type Suggestion } from '@/lib/autotag'
 import { useSettings } from '@/lib/settings'
@@ -142,23 +142,13 @@ export function DreamFormPage({ mode }: { mode: 'new' | 'edit' }) {
   }
 
   const words = useMemo(() => wordCount(f.description), [f.description])
-  const needsTitle = f.title.trim().length === 0
-  const canSave = !needsTitle && !!f.date && !saving
-  const saveLabel = needsTitle ? 'Add a title' : mode === 'new' ? 'Save dream' : 'Save changes'
-
-  function focusTitle() {
-    const el = titleRef.current
-    if (!el) return
-    el.focus()
-    el.scrollIntoView({ block: 'center', behavior: 'smooth' })
-  }
+  // Same rule as Write now: an empty title becomes the dream's first line
+  const title = f.title.trim() || (f.description.trim() ? titleFromDump(f.description) : '')
+  const canSave = !!title && !!f.date && !saving
+  const saveLabel = mode === 'new' ? 'Save dream' : 'Save changes'
 
   async function submit(e?: FormEvent) {
     e?.preventDefault()
-    if (needsTitle) {
-      focusTitle()
-      return
-    }
     if (!canSave) return
     setSaving(true)
     setError(null)
@@ -166,7 +156,7 @@ export function DreamFormPage({ mode }: { mode: 'new' | 'edit' }) {
       const induction = f.induction_method === 'other' ? f.induction_custom.trim() || null : f.induction_method || null
       const fields = {
         date: f.date,
-        title: f.title.trim(),
+        title,
         description: f.description.trim(),
         lucidity: f.lucidity,
         induction_method: induction,
@@ -236,23 +226,11 @@ export function DreamFormPage({ mode }: { mode: 'new' | 'edit' }) {
           <button type="button" className={clsx('btn btn-icon', f.favorite && 'text-lucid')} onClick={() => set('favorite', !f.favorite)} aria-label="Favorite">
             <Star size={18} className={f.favorite ? 'fill-current' : ''} />
           </button>
-          <button
-            type={needsTitle ? 'button' : 'submit'}
-            className="btn btn-primary"
-            disabled={!needsTitle && !canSave}
-            onClick={needsTitle ? focusTitle : undefined}
-            aria-describedby={needsTitle ? 'save-needs-title' : undefined}
-          >
+          <button type="submit" className="btn btn-primary" disabled={!canSave}>
             {saving ? <Spinner /> : <Check size={16} />} {saveLabel}
           </button>
         </div>
       </div>
-
-      {needsTitle && (
-        <p id="save-needs-title" className="text-xs text-muted -mt-3 mb-5">
-          A title is required before you can save.
-        </p>
-      )}
 
       <h1 className="text-2xl font-semibold tracking-tight mb-5">{mode === 'new' ? 'New dream' : 'Edit dream'}</h1>
 
@@ -271,17 +249,13 @@ export function DreamFormPage({ mode }: { mode: 'new' | 'edit' }) {
             />
             <UseToday date={f.date} onClick={() => set('date', todayISO())} className="mt-1.5" />
           </Field>
-          <Field label="Title" hint={needsTitle ? 'Required to save this dream.' : undefined}>
+          <Field label="Title" hint={f.title.trim() ? undefined : 'Optional. Left empty, the dream’s first line becomes the title.'}>
             <input
               ref={titleRef}
               className="input text-base"
-              style={needsTitle ? { outline: '1.5px solid color-mix(in srgb, var(--accent) 60%, transparent)', outlineOffset: 1 } : undefined}
-              placeholder="Give this dream a name…"
+              placeholder={!f.title.trim() && title ? title : 'Give this dream a name…'}
               value={f.title}
               onChange={(e) => set('title', e.target.value)}
-              required
-              aria-invalid={needsTitle}
-              aria-describedby={needsTitle ? 'save-needs-title' : undefined}
               onFocus={() => setFieldFocused(true)}
               onBlur={() => setFieldFocused(false)}
             />
