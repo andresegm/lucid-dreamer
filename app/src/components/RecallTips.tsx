@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { ChevronDown, Moon } from 'lucide-react'
+import { ChevronDown } from 'lucide-react'
 import clsx from 'clsx'
-import { pickMorningLine, RECALL_TIP_GROUPS, type RecallContext } from '@/lib/recallTips'
+import { RECALL_TIP_GROUPS } from '@/lib/recallTips'
 
 const OPEN_KEY = 'ldj.recallTips.open'
 
@@ -57,22 +57,3 @@ export function RecallTipsCard() {
   )
 }
 
-export function MorningCue({ ctx }: { ctx: RecallContext | null }) {
-  if (!ctx) return null
-  const line = pickMorningLine(ctx)
-  if (!line) return null
-  return (
-    <div className="card mb-4 flex flex-wrap items-center justify-between gap-3 fade-in" style={{ borderColor: 'color-mix(in srgb, var(--accent) 30%, transparent)' }}>
-      <div className="flex items-start gap-2.5 min-w-0">
-        <span className="h-8 w-8 rounded-xl flex items-center justify-center shrink-0" style={{ background: 'color-mix(in srgb, var(--accent) 18%, transparent)', color: 'var(--accent)' }}>
-          <Moon size={16} />
-        </span>
-        <div>
-          <div className="font-medium">No dream yet today</div>
-          <p className="text-sm text-muted mt-0.5">{line}</p>
-        </div>
-      </div>
-      <Link to="/stats#recall-tips" className="btn btn-ghost text-sm shrink-0">Recall tips</Link>
-    </div>
-  )
-}

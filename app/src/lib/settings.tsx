@@ -33,6 +33,10 @@ export interface Settings {
   rcGoal: number
   /** Reality-check calendar nudges per day; 0 = none. */
   rcNudges: number
+  /** Home's daily checklist items the user turned off. */
+  checklistHidden: string[]
+  /** Items marked by hand on `date` ("nothing came back", WBTB done without the app). Stale dates are ignored. */
+  checklistMarks: { date: string; keys: string[] } | null
 }
 
 export interface StatsPrefs {
@@ -73,6 +77,8 @@ export const DEFAULT_SETTINGS: Settings = {
   practiceNights: [],
   rcGoal: 5,
   rcNudges: 0,
+  checklistHidden: [],
+  checklistMarks: null,
 }
 
 export const DEFAULT_STATS_PREFS: StatsPrefs = {
@@ -94,6 +100,9 @@ function mergeSettings(raw: unknown): Settings {
   if (!isRecord(raw)) return { ...DEFAULT_SETTINGS }
   const merged = { ...DEFAULT_SETTINGS, ...(raw as Partial<Settings>) }
   if (!Array.isArray(merged.practiceNights)) merged.practiceNights = []
+  if (!Array.isArray(merged.checklistHidden)) merged.checklistHidden = []
+  const marks = merged.checklistMarks
+  if (!isRecord(marks) || typeof marks.date !== 'string' || !Array.isArray(marks.keys)) merged.checklistMarks = null
   return merged
 }
 
