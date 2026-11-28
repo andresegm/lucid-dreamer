@@ -8,11 +8,11 @@ import { suggestTags } from '@/lib/autotag'
 import { titleFromDump, todayISO, wordCount } from '@/lib/format'
 import { EMOTIONS, isEmotion } from '@/lib/emotions'
 import { appendTranscript } from '@/lib/voice'
-import type { Tag } from '@/lib/types'
+import type { Lucidity, Tag } from '@/lib/types'
 import { EmotionChips } from '@/components/EmotionChips'
 import { GrowingTextarea } from '@/components/GrowingTextarea'
 import { runSaveShortcut, WriteTray, WRITE_TRAY_RESERVE } from '@/components/WriteTray'
-import { UseToday } from '@/components/ui'
+import { Segmented, UseToday } from '@/components/ui'
 import { useAuth } from '@/lib/auth'
 import { readCapture, writeCapture, writeFormDraft } from '@/lib/drafts'
 
@@ -27,6 +27,8 @@ export function CapturePage() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [emotionOn, setEmotionOn] = useState<Record<string, boolean>>(() => boot?.emotions ?? {})
+  const [lucidity, setLucidity] = useState<Lucidity>(() => boot?.lucidity ?? 'non-lucid')
+  const [wbtb, setWbtb] = useState(() => boot?.wbtb ?? false)
   const [fieldFocused, setFieldFocused] = useState(false)
   const ta = useRef<HTMLTextAreaElement>(null)
   const discarded = useRef(false)
@@ -34,8 +36,8 @@ export function CapturePage() {
   useEffect(() => { fetchTags(true).then(setAllTags).catch(() => {}) }, [])
   useEffect(() => {
     if (discarded.current) return
-    writeCapture(uid, text.trim() ? { text, date, emotions: emotionOn } : null)
-  }, [text, date, emotionOn, uid])
+    writeCapture(uid, text.trim() ? { text, date, emotions: emotionOn, lucidity, wbtb } : null)
+  }, [text, date, emotionOn, lucidity, wbtb, uid])
 
   const words = useMemo(() => wordCount(text), [text])
   const suggestions = useMemo(() => suggestTags(text, allTags, []), [text, allTags])
@@ -72,9 +74,10 @@ export function CapturePage() {
         date,
         title: titleFromDump(text),
         description: text.trim(),
-        lucidity: 'non-lucid',
+        lucidity,
         induction_method: null,
         induction_notes: null,
+        wbtb,
         entry_type: 'dream',
         favorite: false,
       }, saveNames)
@@ -96,10 +99,11 @@ export function CapturePage() {
         date,
         title: titleFromDump(text),
         description: text,
-        lucidity: 'non-lucid',
+        lucidity,
         induction_method: '',
         induction_custom: '',
         induction_notes: '',
+        wbtb,
         entry_type: 'dream',
         favorite: false,
         tags: saveNames,
@@ -131,7 +135,7 @@ export function CapturePage() {
       </div>
 
       <h1 className="text-2xl font-semibold tracking-tight">Write it down</h1>
-      <p className="text-sm text-muted mt-1 mb-4">Don’t organize. Just dump everything you remember — tags and lucidity can wait.</p>
+      <p className="text-sm text-muted mt-1 mb-4">Don’t organize. Just dump everything you remember. Tags can wait.</p>
 
       <div className="flex flex-wrap items-center gap-3 mb-4">
         <label className="flex items-center gap-2 text-sm text-muted">
@@ -140,6 +144,22 @@ export function CapturePage() {
         </label>
         <UseToday date={date} onClick={() => setDate(todayISO())} />
         <span className="ml-auto text-xs text-faint tabular-nums">{words} words</span>
+      </div>
+
+      {/* One tap here, or a lucid morning saved in a hurry is counted as non-lucid everywhere */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-4">
+        <div className="flex items-center gap-2">
+          <span className="text-sm text-muted">Lucid?</span>
+          <Segmented<Lucidity>
+            value={lucidity}
+            onChange={setLucidity}
+            options={[{ value: 'non-lucid', label: 'No' }, { value: 'semi-lucid', label: 'A bit' }, { value: 'lucid', label: 'Yes' }]}
+          />
+        </div>
+        <label className="flex items-center gap-2 text-sm text-muted cursor-pointer select-none">
+          <input type="checkbox" className="h-4 w-4 accent-[var(--accent)]" checked={wbtb} onChange={(e) => setWbtb(e.target.checked)} />
+          After WBTB
+        </label>
       </div>
 
       <div className="mb-3">

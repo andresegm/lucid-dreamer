@@ -1,3 +1,5 @@
+import type { Lucidity } from './types'
+
 const LEGACY_DRAFT: Record<'capture' | 'new', string> = {
   capture: 'ldj.draft.capture',
   new: 'ldj.draft.new',
@@ -9,8 +11,12 @@ export type CaptureDraft = {
   text: string
   date: string
   emotions: Record<string, boolean>
+  lucidity: Lucidity
+  wbtb: boolean
   updatedAt: number
 }
+
+const asLucidity = (v: unknown): Lucidity => (v === 'lucid' || v === 'semi-lucid' ? v : 'non-lucid')
 
 /** Fields shared by the full form. `updatedAt` is storage-only. */
 export type DreamFormDraft = {
@@ -106,18 +112,20 @@ export function readCapture(userId: string): CaptureDraft | null {
         text: parsed.text,
         date: typeof parsed.date === 'string' ? parsed.date : '',
         emotions: readEmotions(parsed.emotions),
+        lucidity: asLucidity(parsed.lucidity),
+        wbtb: parsed.wbtb === true,
         updatedAt: typeof parsed.updatedAt === 'number' ? parsed.updatedAt : 0,
       }
     }
   } catch {
     /* older drafts stored the dump as plain text */
   }
-  return { text: raw, date: '', emotions: {}, updatedAt: 0 }
+  return { text: raw, date: '', emotions: {}, lucidity: 'non-lucid', wbtb: false, updatedAt: 0 }
 }
 
 export function writeCapture(
   userId: string,
-  draft: { text: string; date: string; emotions: Record<string, boolean> } | null,
+  draft: Omit<CaptureDraft, 'updatedAt'> | null,
 ) {
   const key = draftKey(userId, 'capture')
   const prev = readCapture(userId)
@@ -128,6 +136,8 @@ export function writeCapture(
   const same = prev != null
     && prev.text === draft.text
     && prev.date === draft.date
+    && prev.lucidity === draft.lucidity
+    && prev.wbtb === draft.wbtb
     && JSON.stringify(prev.emotions) === JSON.stringify(draft.emotions)
   if (same) return
   commit(key, JSON.stringify({ ...draft, updatedAt: Date.now() }), prev == null)

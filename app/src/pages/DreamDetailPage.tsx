@@ -204,7 +204,7 @@ export function DreamDetailPage() {
         <div className="card mt-4 flex flex-wrap items-center justify-between gap-3 fade-in min-w-0" style={{ borderColor: 'color-mix(in srgb, var(--accent) 35%, transparent)' }}>
           <div className="min-w-0">
             <div className="font-medium">Saved. Add details while it’s fresh?</div>
-            <p className="text-sm text-muted mt-0.5">Lucidity, induction method, extra tags — or leave it as-is.</p>
+            <p className="text-sm text-muted mt-0.5">{dream.lucidity !== 'non-lucid' ? 'How you became lucid, extra tags' : 'Extra tags, notes'}, or leave it as it is.</p>
           </div>
           <Link to={`/dream/${dream.id}/edit`} className="btn btn-primary shrink-0"><Pencil size={16} /> Add details</Link>
         </div>
