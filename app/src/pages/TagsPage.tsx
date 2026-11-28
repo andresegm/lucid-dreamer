@@ -8,6 +8,18 @@ import { TAG_COLOR_PRESETS, tagChipStyle } from '@/lib/format'
 import { EmptyState, ErrorBox, Modal, PageHeader, Skeleton } from '@/components/ui'
 import { PhraseTagger } from '@/components/PhraseTagger'
 import { RecurringWords } from '@/components/RecurringWords'
+import { likelyDuplicates, pairKey, type DuplicatePair } from '@/lib/tagDuplicates'
+
+/** Pairs marked "Not the same" on this device. */
+const DISMISSED_KEY = 'ldj.tags.notDuplicates'
+function readDismissed(): Set<string> {
+  try {
+    const raw = JSON.parse(localStorage.getItem(DISMISSED_KEY) ?? '[]') as unknown
+    return new Set(Array.isArray(raw) ? raw.filter((x): x is string => typeof x === 'string') : [])
+  } catch {
+    return new Set()
+  }
+}
 
 export function TagsPage() {
   const [tags, setTags] = useState<Tag[] | null>(null)
@@ -34,6 +46,13 @@ export function TagsPage() {
     () => (tags ?? []).filter((t) => merging && t.id !== merging.id).sort((a, b) => a.name.localeCompare(b.name)),
     [tags, merging],
   )
+  const [dismissed, setDismissed] = useState<Set<string>>(readDismissed)
+  const duplicates = useMemo(() => likelyDuplicates(tags ?? [], dismissed), [tags, dismissed])
+  function dismiss(p: DuplicatePair) {
+    const next = new Set(dismissed).add(pairKey(p.from, p.into))
+    setDismissed(next)
+    try { localStorage.setItem(DISMISSED_KEY, JSON.stringify([...next])) } catch { /* private mode: shows again next visit */ }
+  }
 
   async function saveRename(t: Tag) {
     const name = draft.trim()
@@ -66,6 +85,25 @@ export function TagsPage() {
         actions={<button className="btn" onClick={() => { setPhraseSeed(''); setPhraseOpen(true) }}><Tags size={16} /> Tag by phrase</button>}
       />
       <p className="text-sm text-muted -mt-2 mb-4">Click the swatch to color a tag. Merge two names that mean the same thing (Pau → Paula).</p>
+      {duplicates.length > 0 && (
+        <div className="card mb-4" style={{ borderColor: 'color-mix(in srgb, var(--accent) 35%, transparent)' }}>
+          <h2 className="font-semibold">Possible duplicates</h2>
+          <p className="text-xs text-muted mt-0.5 mb-3">Same word in a different case or as a plural. Merging keeps every dream and leaves one name, so counts on Stats add up.</p>
+          <ul className="grid gap-2">
+            {duplicates.map((p) => (
+              <li key={pairKey(p.from, p.into)} className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+                <span className="chip">{p.from.name} <span className="text-faint tabular-nums">{p.from.dream_count ?? 0}</span></span>
+                <span className="text-faint text-xs" aria-hidden>→</span>
+                <span className="chip">{p.into.name} <span className="text-faint tabular-nums">{p.into.dream_count ?? 0}</span></span>
+                <span className="flex items-center gap-1 ml-auto">
+                  <button type="button" className="btn btn-ghost text-sm" onClick={() => dismiss(p)}>Not the same</button>
+                  <button type="button" className="btn text-sm" onClick={() => { setMerging(p.from); setMergeInto(p.into.id) }}><GitMerge size={14} /> Merge</button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {tags && <RecurringWords tags={tags} onPick={(word) => { setPhraseSeed(word); setPhraseOpen(true) }} />}
       <div className="relative mb-4 max-w-sm">
         <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
