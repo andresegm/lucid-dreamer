@@ -30,8 +30,20 @@ export function RecallCalendar({ dreams, range, onSelectDay }: { dreams: DreamLi
   }, [dreams, range])
 
   const scrollerRef = useRef<HTMLDivElement>(null)
+  const chipsRef = useRef<HTMLDivElement>(null)
   const [page, setPage] = useState(0)
   const multi = years.length > 1
+
+  // Keep the current year's chip in view when the calendar is swiped or the arrows are used.
+  useEffect(() => {
+    const row = chipsRef.current
+    const chip = row?.querySelectorAll('button')[page]
+    if (!row || !chip) return
+    const r = chip.getBoundingClientRect()
+    const s = row.getBoundingClientRect()
+    if (r.left < s.left) row.scrollBy({ left: r.left - s.left - 8, behavior: 'smooth' })
+    else if (r.right > s.right) row.scrollBy({ left: r.right - s.right + 8, behavior: 'smooth' })
+  }, [page])
 
   useEffect(() => {
     setPage(0)
@@ -77,7 +89,9 @@ export function RecallCalendar({ dreams, range, onSelectDay }: { dreams: DreamLi
           >
             <ChevronLeft size={16} />
           </button>
-          <div className="flex-1 min-w-0 overflow-x-auto flex items-center justify-center gap-1.5 py-0.5">
+          {/* Centered while the chips fit; scrolls from the first chip once they don't (justify-center would clip both ends). */}
+          <div ref={chipsRef} className="flex-1 min-w-0 overflow-x-auto py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div className="flex w-max mx-auto items-center gap-1.5">
             {years.map((y, i) => (
               <button
                 key={y}
@@ -89,6 +103,7 @@ export function RecallCalendar({ dreams, range, onSelectDay }: { dreams: DreamLi
                 {y}
               </button>
             ))}
+            </div>
           </div>
           <button
             type="button"

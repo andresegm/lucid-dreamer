@@ -115,6 +115,8 @@ export function EmotionRadar({
   onSelect?: (name: string) => void
 }) {
   const size = 320
+  // Side labels hang outside the rings (Anger starts at x≈292, Confusion ends at x≈28), so leave room for them.
+  const padX = 40
   const cx = size / 2
   const cy = size / 2
   const maxR = 104
@@ -129,7 +131,7 @@ export function EmotionRadar({
   const total = items.reduce((a, b) => a + b.n, 0)
 
   return (
-    <svg viewBox={`0 0 ${size} ${size}`} className="w-full max-w-[320px] mx-auto" role="img" aria-label="Emotion radar">
+    <svg viewBox={`${-padX} 0 ${size + 2 * padX} ${size}`} className="w-full max-w-[400px] mx-auto" role="img" aria-label="Emotion radar">
       {[1 / 3, 2 / 3, 1].map((t) => (
         <polygon key={t} points={ring(t)} fill="none" stroke="var(--border)" strokeWidth="1" />
       ))}
