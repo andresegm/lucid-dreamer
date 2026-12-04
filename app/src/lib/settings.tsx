@@ -37,6 +37,10 @@ export interface Settings {
   checklistHidden: string[]
   /** Items marked by hand on `date` ("nothing came back", WBTB done without the app). Stale dates are ignored. */
   checklistMarks: { date: string; keys: string[] } | null
+  /** Random dream picks only among dreams with these tag ids; empty = every dream. */
+  randomTags: string[]
+  /** With several random tags: a dream needs any one of them, or all of them. */
+  randomTagMode: 'any' | 'all'
 }
 
 export interface StatsPrefs {
@@ -83,6 +87,8 @@ export const DEFAULT_SETTINGS: Settings = {
   rcNudges: 0,
   checklistHidden: [],
   checklistMarks: null,
+  randomTags: [],
+  randomTagMode: 'any',
 }
 
 export const DEFAULT_STATS_PREFS: StatsPrefs = {
@@ -105,6 +111,8 @@ function mergeSettings(raw: unknown): Settings {
   const merged = { ...DEFAULT_SETTINGS, ...(raw as Partial<Settings>) }
   if (!Array.isArray(merged.practiceNights)) merged.practiceNights = []
   if (!Array.isArray(merged.checklistHidden)) merged.checklistHidden = []
+  if (!Array.isArray(merged.randomTags)) merged.randomTags = []
+  if (merged.randomTagMode !== 'any' && merged.randomTagMode !== 'all') merged.randomTagMode = 'any'
   const marks = merged.checklistMarks
   if (!isRecord(marks) || typeof marks.date !== 'string' || !Array.isArray(marks.keys)) merged.checklistMarks = null
   return merged

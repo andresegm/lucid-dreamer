@@ -130,33 +130,55 @@ export async function fetchDream(id: string): Promise<Dream | null> {
   return data ? mapDream(data) : null
 }
 
+/** Narrows Random dream to dreams carrying the given tags. */
+export interface RandomTagFilter {
+  tags: string[] // tag ids
+  mode: 'any' | 'all'
+}
+
+/** Dreams only, and when tags are given, only those carrying them (`ids` is the older schema's fallback). */
+function randomQuery(columns: string, countOnly: boolean, filter: RandomTagFilter | undefined, ids: string[] | null) {
+  let q = supabase.from(VISIBLE).select(columns, countOnly ? { count: 'exact', head: true } : undefined).eq('entry_type', 'dream')
+  if (!filter?.tags.length) return q
+  if (ids) q = q.in('id', ids)
+  else q = filter.mode === 'all' ? q.contains('tag_ids', filter.tags) : q.overlaps('tag_ids', filter.tags)
+  return q
+}
+
 /**
  * Uniform random dream: each of the N dreams has probability 1/N.
  * Two round-trips (count + one-row range) — never loads the full journal.
- * Pass `excludeId` to prefer a different dream when more than one exists.
+ * Pass `excludeId` to prefer a different dream when more than one exists, and `filter` to pick
+ * only among dreams with those tags. Returns null when nothing matches.
  */
-export async function fetchRandomDream(excludeId?: string): Promise<Dream | null> {
-  const { count, error: cErr } = await supabase
-    .from(VISIBLE)
-    .select('id', { count: 'exact', head: true })
-    .eq('entry_type', 'dream')
+export async function fetchRandomDream(excludeId?: string, filter?: RandomTagFilter): Promise<Dream | null> {
+  const tagged = Boolean(filter?.tags.length)
+  let ids: string[] | null = null
+  if (filter && tagged && !richSearch) {
+    ids = (await dreamIdsForTags(filter.tags, filter.mode)) ?? []
+    if (!ids.length) return null
+  }
+
+  const { count, error: cErr } = await randomQuery('id', true, filter, ids)
+  if (cErr && tagged && !ids && cErr.code === '42703') {
+    // Older tag-lock.sql without tag_ids: filter by id list instead
+    richSearch = false
+    return fetchRandomDream(excludeId, filter)
+  }
   if (cErr) throw cErr
   if (!count) return null
 
   let offset = Math.floor(Math.random() * count)
-  let dream = await fetchDreamAtOffset(offset)
+  let dream = await fetchDreamAtOffset(offset, filter, ids)
   if (excludeId && dream?.id === excludeId && count > 1) {
     offset = (offset + 1 + Math.floor(Math.random() * (count - 1))) % count
-    dream = await fetchDreamAtOffset(offset)
+    dream = await fetchDreamAtOffset(offset, filter, ids)
   }
   return dream
 }
 
-async function fetchDreamAtOffset(offset: number): Promise<Dream | null> {
-  const { data, error } = await supabase
-    .from(VISIBLE)
-    .select(DREAM_SELECT)
-    .eq('entry_type', 'dream')
+async function fetchDreamAtOffset(offset: number, filter: RandomTagFilter | undefined, ids: string[] | null): Promise<Dream | null> {
+  const { data, error } = await randomQuery(DREAM_SELECT, false, filter, ids)
     .order('id', { ascending: true })
     .range(offset, offset)
     .maybeSingle()

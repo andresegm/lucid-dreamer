@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { Check, MoonStar, Plus, Settings2, Undo2 } from 'lucide-react'
+import { AlarmClock, Check, MoonStar, Plus, Settings2, Undo2 } from 'lucide-react'
 import clsx from 'clsx'
 import { fetchTags } from '@/lib/api'
 import { checklistDone, fetchSleepLogs, fmtMinutes, SLEEP_CHECKLIST, timeInBed, type SleepLog } from '@/lib/sleep'
@@ -13,7 +13,7 @@ import { fmtDate, parseLocalISO, todayISO } from '@/lib/format'
 import type { Dream } from '@/lib/types'
 import { Switch } from '@/components/ui'
 
-export type ChecklistKey = 'dreams' | 'sleep' | 'wbtb' | 'rc' | 'intention'
+export type ChecklistKey = 'dreams' | 'sleep' | 'wbtb' | 'rc' | 'intention' | 'alarm'
 
 /** In the order of the day: morning, daytime, evening. */
 const ITEMS: { key: ChecklistKey; label: string; hint: string }[] = [
@@ -22,6 +22,7 @@ const ITEMS: { key: ChecklistKey; label: string; hint: string }[] = [
   { key: 'wbtb', label: 'WBTB + MILD session', hint: 'Only shows the morning after a practice night.' },
   { key: 'rc', label: 'Reality checks', hint: 'Counted through the day toward your goal.' },
   { key: 'intention', label: 'Tonight’s intention', hint: 'One line to hold as you fall asleep.' },
+  { key: 'alarm', label: 'Set the WBTB alarm', hint: 'Only shows on the evening of a practice night.' },
 ]
 
 interface Props {
@@ -70,13 +71,14 @@ export function DailyChecklist({ uid, days, todayCount, recallLine }: Props) {
   const lastNightPlanned = plan.includes(parseLocalISO(addDays(today, -1)).getDay())
   const intentionSet = settings.tonightWrittenOn === today && settings.tonightText.trim().length > 0
 
-  // Tonight's plan, shown under the list. Between midnight and 4 a.m. "tonight" is the night already
-  // underway, which the WBTB item covers.
+  // Tonight's plan: the alarm item, or a line under the list. Between midnight and 4 a.m. "tonight"
+  // is the night already underway, which the WBTB item covers.
   const tonight = upcomingEvening()
   const tonightPlanned = plan.includes(parseLocalISO(tonight).getDay()) && tonight === today
   const tonightDone = days.some((d) => d.date === addDays(tonight, 1) && d.mild_at)
   const next = nextPlannedEvening(plan)
-  const alarm = useMemo(() => suggestWbtb(logs ?? [], settings.bedTime, settings.wakeTime).alarm, [logs, settings.bedTime, settings.wakeTime])
+  const wbtbPlan = useMemo(() => suggestWbtb(logs ?? [], settings.bedTime, settings.wakeTime), [logs, settings.bedTime, settings.wakeTime])
+  const alarm = wbtbPlan.alarm
 
   const scan = signOfDay(scanned, today)
   const sign = scan ? null : signOfDay(signs, today)
@@ -225,7 +227,49 @@ export function DailyChecklist({ uid, days, todayCount, recallLine }: Props) {
     })
   }
 
+  // The evening before a practice night's wake-up: the app can't see a phone alarm, so it's marked by hand
+  const alarmRow = !hidden.has('alarm') && tonightPlanned
+  if (alarmRow) {
+    const done = tonightDone || marked('alarm')
+    rows.push({
+      key: 'alarm',
+      done,
+      node: (
+        <Row
+          done={done}
+          title={<>Set the WBTB alarm <span className={clsx('tabular-nums font-normal', done ? 'text-accent' : 'text-muted')}>· {alarm}</span></>}
+          detail={
+            tonightDone ? (
+              'Tonight’s WBTB session is logged.'
+            ) : marked('alarm') ? (
+              <>Set for <span className="text-fg tabular-nums">{alarm}</span>. When it rings, open the night session. <TextButton onClick={() => setMark('alarm', false)}>Undo</TextButton></>
+            ) : (
+              <>Tonight is a WBTB night. Set an alarm for <span className="font-semibold text-fg tabular-nums">{alarm}</span>, about {fmtMinutes(wbtbPlan.sleepMin)} into your sleep.</>
+            )
+          }
+          action={
+            tonightDone ? null : done ? (
+              <Link to="/night" className="btn btn-ghost text-sm"><MoonStar size={14} /> Night session</Link>
+            ) : (
+              <button type="button" className="btn btn-primary text-sm" onClick={() => setMark('alarm', true)}><AlarmClock size={14} /> It’s set</button>
+            )
+          }
+        />
+      ),
+    })
+  }
+
   const doneCount = rows.filter((r) => r.done).length
+  // Tonight's plan under the list; on a practice evening the alarm item says it instead
+  const footer: ReactNode = hidden.has('wbtb') || alarmRow ? null : !plan.length ? (
+    <>No WBTB nights planned. <Link to="/practice" className={LINK}>Plan your week</Link> — two or three nights is plenty.</>
+  ) : tonightPlanned && tonightDone ? (
+    'Tonight’s WBTB session is logged.'
+  ) : tonightPlanned ? (
+    <>Tonight is a WBTB night. Set an alarm for <span className="font-semibold text-fg tabular-nums">{alarm}</span>, then open the night session when it rings.</>
+  ) : next ? (
+    <>Next WBTB night: <span className="font-semibold text-fg">{fmtDate(next, 'EEEE')}</span>. Tonight, just sleep.</>
+  ) : null
   const allDone = rows.length > 0 && doneCount === rows.length
 
   return (
@@ -282,20 +326,10 @@ export function DailyChecklist({ uid, days, todayCount, recallLine }: Props) {
         <ul className="mt-2">{rows.map((r) => <li key={r.key}>{r.node}</li>)}</ul>
       )}
 
-      {!hidden.has('wbtb') && (
+      {footer && (
         <div className="border-t mt-1 pt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2" style={{ borderColor: 'var(--border)' }}>
-          <p className="text-xs text-muted min-w-0 flex-1 basis-56">
-            {!plan.length ? (
-              <>No WBTB nights planned. <Link to="/practice" className={LINK}>Plan your week</Link> — two or three nights is plenty.</>
-            ) : tonightPlanned && tonightDone ? (
-              'Tonight’s WBTB session is logged.'
-            ) : tonightPlanned ? (
-              <>Tonight is a WBTB night. Set an alarm for <span className="font-semibold text-fg tabular-nums">{alarm}</span>, then open the night session when it rings.</>
-            ) : next ? (
-              <>Next WBTB night: <span className="font-semibold text-fg">{fmtDate(next, 'EEEE')}</span>. Tonight, just sleep.</>
-            ) : null}
-          </p>
-          {tonightPlanned && !tonightDone && (
+          <p className="text-xs text-muted min-w-0 flex-1 basis-56">{footer}</p>
+          {tonightPlanned && !tonightDone && !alarmRow && (
             <Link to="/night" className="btn btn-ghost text-sm shrink-0"><MoonStar size={14} /> Night session</Link>
           )}
         </div>

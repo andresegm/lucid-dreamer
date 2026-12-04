@@ -1,21 +1,22 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { eachDayOfInterval, endOfWeek, format, parseISO, startOfDay, startOfWeek, subDays, subWeeks } from 'date-fns'
-import { BookOpen, Dices, Flame, GraduationCap, MoonStar, Plus, Sparkles, Tags } from 'lucide-react'
+import { BookOpen, Dices, Flame, GraduationCap, ListFilter, MoonStar, Plus, Sparkles, Tags } from 'lucide-react'
 import clsx from 'clsx'
-import { fetchAllLite, fetchDreams, fetchRandomDream } from '@/lib/api'
+import { fetchAllLite, fetchDreams, fetchRandomDream, fetchTags } from '@/lib/api'
 import { toggleListFavorite } from '@/lib/favorite'
 import { computeStreaks, heatLevel, recallByDate } from '@/lib/stats'
 import { useSettings } from '@/lib/settings'
 import { addDays, nightsDone, weekNights } from '@/lib/practice'
 import { usePractice } from '@/lib/usePractice'
 import { pickMorningLine } from '@/lib/recallTips'
-import { EMPTY_FILTERS, type Dream, type DreamLite } from '@/lib/types'
+import { EMPTY_FILTERS, type Dream, type DreamLite, type Tag } from '@/lib/types'
 import { fmtDate, todayISO } from '@/lib/format'
-import { onDreamsChanged } from '@/lib/toast'
+import { onDreamsChanged, showToast } from '@/lib/toast'
 import { DreamNightList } from '@/components/DreamCard'
 import { DailyChecklist, MissedCue } from '@/components/DailyChecklist'
 import { ErrorBox, Kpi, Skeleton } from '@/components/ui'
+import { RandomTags, randomTagLabel } from '@/components/RandomTags'
 
 function greeting(now = new Date()) {
   const h = now.getHours()
@@ -27,11 +28,13 @@ function greeting(now = new Date()) {
 
 export function DashboardPage() {
   const navigate = useNavigate()
-  const { settings } = useSettings()
+  const { settings, update } = useSettings()
   const [lite, setLite] = useState<DreamLite[] | null>(null)
   const [recent, setRecent] = useState<Dream[]>([])
   const [error, setError] = useState<unknown>(null)
   const [randomBusy, setRandomBusy] = useState(false)
+  const [randomTagsOpen, setRandomTagsOpen] = useState(false)
+  const [tags, setTags] = useState<Tag[] | null>(null)
   const [changes, setChanges] = useState(0)
   useEffect(() => onDreamsChanged(() => setChanges((n) => n + 1)), [])
 
@@ -53,6 +56,22 @@ export function DashboardPage() {
       .catch((e) => { if (!cancelled) setError(e) })
     return () => { cancelled = true }
   }, [settings.showNotesInList, changes])
+
+  // Tags are only needed once Random dream is narrowed to some, or its tag picker is open
+  const needTags = randomTagsOpen || settings.randomTags.length > 0
+  useEffect(() => {
+    if (!needTags || tags) return
+    let cancelled = false
+    fetchTags().then((rows) => { if (!cancelled) setTags(rows) }).catch(() => {})
+    return () => { cancelled = true }
+  }, [needTags, tags])
+
+  // Forget tags that were deleted, merged or locked since they were picked
+  const randomTagList = useMemo(() => (tags ?? []).filter((t) => settings.randomTags.includes(t.id)), [tags, settings.randomTags])
+  useEffect(() => {
+    if (tags && randomTagList.length !== settings.randomTags.length) update({ randomTags: randomTagList.map((t) => t.id) })
+  }, [tags, randomTagList, settings.randomTags.length, update])
+  const randomLabel = randomTagLabel(randomTagList.map((t) => t.name), settings.randomTagMode)
 
   const todayCount = useMemo(() => (lite ? lite.filter((d) => d.date === today).length : 0), [lite, today])
 
@@ -92,9 +111,13 @@ export function DashboardPage() {
     if (randomBusy) return
     setRandomBusy(true)
     try {
-      const dream = await fetchRandomDream()
-      if (!dream) return
-      navigate(`/dream/${dream.id}`, { state: { fromRandom: true } })
+      const filter = settings.randomTags.length ? { tags: settings.randomTags, mode: settings.randomTagMode } : undefined
+      const dream = await fetchRandomDream(undefined, filter)
+      if (!dream) {
+        if (filter) showToast(randomLabel ? `No dreams tagged ${randomLabel}.` : 'No dreams have those tags.')
+        return
+      }
+      navigate(`/dream/${dream.id}`, { state: { fromRandom: true, randomTagged: Boolean(filter), randomLabel } })
     } catch (e) {
       setError(e)
     } finally {
@@ -191,6 +214,27 @@ export function DashboardPage() {
               <Link to="/stats#lucid" className="btn justify-start"><Sparkles size={16} /> Lucid</Link>
               <Link to="/learn" className="btn justify-start"><GraduationCap size={16} /> Learn</Link>
             </div>
+            {kpis.total > 0 && (
+              <p className="text-xs text-muted mt-3 break-words">
+                {randomLabel ? (
+                  <>Random dream picks from dreams tagged <span className="text-fg font-medium">{randomLabel}</span>. </>
+                ) : null}
+                <button
+                  type="button"
+                  className="inline-flex items-center gap-1 hover:text-fg underline decoration-[var(--border-strong)] underline-offset-2"
+                  onClick={() => setRandomTagsOpen((o) => !o)}
+                  aria-expanded={randomTagsOpen}
+                >
+                  {!randomTagsOpen && !randomLabel && <ListFilter size={12} aria-hidden />}
+                  {randomTagsOpen ? 'Done' : randomLabel ? 'Change' : 'Limit Random dream to tags'}
+                </button>
+              </p>
+            )}
+            {randomTagsOpen && (tags ? (
+              <RandomTags tags={tags} selected={settings.randomTags} mode={settings.randomTagMode} onChange={update} />
+            ) : (
+              <Skeleton className="h-24 mt-3" />
+            ))}
           </section>
         </div>
       </div>

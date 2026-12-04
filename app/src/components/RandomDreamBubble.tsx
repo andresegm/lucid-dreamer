@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { Dices } from 'lucide-react'
 import clsx from 'clsx'
 import { fetchRandomDream } from '@/lib/api'
 import { latestOpenDraft, subscribeDrafts } from '@/lib/drafts'
+import { useSettings } from '@/lib/settings'
+import { showToast } from '@/lib/toast'
 
 function dreamIdFromPath(pathname: string): string | null {
   const m = pathname.match(/^\/dream\/([^/]+)$/)
@@ -23,6 +25,12 @@ export function RandomDreamBubble({
   liftForNav: boolean
 }) {
   const navigate = useNavigate()
+  const { settings } = useSettings()
+  // Set by Home when Random dream is limited to some tags
+  const navState = useLocation().state as { randomTagged?: boolean; randomLabel?: string } | null
+  const tagged = Boolean(navState?.randomTagged) && settings.randomTags.length > 0
+  const randomLabel = tagged ? navState?.randomLabel || 'those tags' : ''
+
   const currentId = dreamIdFromPath(pathname)
   const [draftOpen, setDraftOpen] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -46,9 +54,17 @@ export function RandomDreamBubble({
     if (busy) return
     setBusy(true)
     try {
-      const dream = await fetchRandomDream(currentId ?? undefined)
-      if (!dream) return
-      navigate(`/dream/${dream.id}`, { state: { fromRandom: true } })
+      const filter = tagged ? { tags: settings.randomTags, mode: settings.randomTagMode } : undefined
+      const dream = await fetchRandomDream(currentId ?? undefined, filter)
+      if (!dream) {
+        showToast(filter ? `No dreams tagged ${randomLabel}.` : 'No dreams to pick from.')
+        return
+      }
+      if (dream.id === currentId) {
+        showToast(filter ? `This is the only dream tagged ${randomLabel}.` : 'This is your only dream.')
+        return
+      }
+      navigate(`/dream/${dream.id}`, { state: { fromRandom: true, randomTagged: tagged, randomLabel: navState?.randomLabel } })
     } finally {
       setBusy(false)
     }
@@ -89,7 +105,7 @@ export function RandomDreamBubble({
           <span className="block text-[11px] font-semibold uppercase tracking-wider text-muted">
             {busy ? 'Picking…' : 'Random dream'}
           </span>
-          <span className="block text-sm truncate">Tap for another</span>
+          <span className="block text-sm truncate">{randomLabel ? `Another tagged ${randomLabel}` : 'Tap for another'}</span>
         </span>
       </button>
     </div>
