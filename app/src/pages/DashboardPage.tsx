@@ -11,7 +11,8 @@ import { addDays, nightsDone, weekNights } from '@/lib/practice'
 import { usePractice } from '@/lib/usePractice'
 import { pickMorningLine } from '@/lib/recallTips'
 import { EMPTY_FILTERS, type Dream, type DreamLite, type Tag } from '@/lib/types'
-import { fmtDate, todayISO } from '@/lib/format'
+import { fmtDate } from '@/lib/format'
+import { useCheckDay } from '@/lib/sleepTracker'
 import { onDreamsChanged, showToast } from '@/lib/toast'
 import { DreamNightList } from '@/components/DreamCard'
 import { DailyChecklist, MissedCue } from '@/components/DailyChecklist'
@@ -38,7 +39,8 @@ export function DashboardPage() {
   const [changes, setChanges] = useState(0)
   useEffect(() => onDreamsChanged(() => setChanges((n) => n + 1)), [])
 
-  const today = todayISO()
+  // The evening a tracked night started on, until the user is up
+  const today = useCheckDay()
   const since = useMemo(() => addDays(today, -14), [today])
   const { uid, days } = usePractice(since)
 

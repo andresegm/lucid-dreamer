@@ -7,6 +7,7 @@ import { DraftBubble } from '@/components/DraftBubble'
 import { RandomDreamBubble } from '@/components/RandomDreamBubble'
 import { Toasts } from '@/components/Toasts'
 import { OutboxBanner } from '@/components/OutboxBanner'
+import { SleepTrackerBanner } from '@/components/SleepTrackerBanner'
 import { useAuth } from '@/lib/auth'
 import { useKeyboardInset } from '@/lib/useKeyboardInset'
 
@@ -99,6 +100,7 @@ export function Layout() {
         style={{ paddingBottom: hideMobileNav ? `max(1rem, var(--keyboard-inset, 0px))` : undefined }}
       >
         {session && !writing && <OutboxBanner userId={session.user.id} />}
+        {session && !writing && <SleepTrackerBanner />}
         {/* Inside the layout, so the nav stays put while a page's code loads */}
         <Suspense fallback={<div className="min-h-[40vh] flex items-center justify-center text-muted"><Spinner /></div>}>
           <Outlet />

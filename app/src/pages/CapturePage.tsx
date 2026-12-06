@@ -14,6 +14,7 @@ import { GrowingTextarea } from '@/components/GrowingTextarea'
 import { runSaveShortcut, WriteTray, WRITE_TRAY_RESERVE } from '@/components/WriteTray'
 import { Segmented, UseToday } from '@/components/ui'
 import { useAuth } from '@/lib/auth'
+import { useDreamDate } from '@/lib/sleepTracker'
 import { readCapture, writeCapture, writeFormDraft } from '@/lib/drafts'
 
 export function CapturePage() {
@@ -21,7 +22,8 @@ export function CapturePage() {
   const { session } = useAuth()
   const uid = session!.user.id
   const [boot] = useState(() => readCapture(uid))
-  const [date, setDate] = useState(() => boot?.date || todayISO())
+  const dreamDate = useDreamDate()
+  const [date, setDate] = useState(() => boot?.date || dreamDate)
   const [text, setText] = useState(() => boot?.text ?? '')
   const [allTags, setAllTags] = useState<Tag[]>([])
   const [saving, setSaving] = useState(false)
@@ -140,7 +142,7 @@ export function CapturePage() {
       <div className="flex flex-wrap items-center gap-3 mb-4">
         <label className="flex items-center gap-2 text-sm text-muted">
           Date
-          <input type="date" className="input py-1.5 w-auto" value={date} max={todayISO()} onChange={(e) => setDate(e.target.value)} />
+          <input type="date" className="input py-1.5 w-auto" value={date} max={dreamDate > todayISO() ? dreamDate : todayISO()} onChange={(e) => setDate(e.target.value)} />
         </label>
         <UseToday date={date} onClick={() => setDate(todayISO())} />
         <span className="ml-auto text-xs text-faint tabular-nums">{words} words</span>

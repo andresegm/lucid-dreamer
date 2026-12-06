@@ -3,14 +3,14 @@ import { Link } from 'react-router-dom'
 import { addRealityCheck, type PracticeDay } from '@/lib/practice'
 import { genericTrigger, signOfDay, type DreamSign } from '@/lib/signs'
 import type { ScannedSign } from '@/lib/signScan'
-import { todayISO } from '@/lib/format'
+import { useCheckDay } from '@/lib/sleepTracker'
 
 /**
  * Today's trigger, taken from what recurs in your own dreams, and a one-tap counter.
  * A scanned dream sign comes with its own cue, so those are used when there are any; otherwise the most used tags.
  */
 export function RealityCheck({ uid, days, signs, scanned = [], goal }: { uid: string; days: PracticeDay[]; signs: DreamSign[]; scanned?: ScannedSign[]; goal: number }) {
-  const today = todayISO()
+  const today = useCheckDay()
   const count = days.find((d) => d.date === today)?.rc_count ?? 0
   const scan = signOfDay(scanned, today)
   const sign = scan ? null : signOfDay(signs, today)

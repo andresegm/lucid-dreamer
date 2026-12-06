@@ -7,7 +7,8 @@ import { saveNewDream } from '@/lib/outbox'
 import { nearMissesIn } from '@/lib/nearMiss'
 import { useScannedSigns } from '@/lib/useScannedSigns'
 import { saveMildSession, sessionDate } from '@/lib/practice'
-import { fmtDate, titleFromDump, todayISO } from '@/lib/format'
+import { fmtDate, titleFromDump } from '@/lib/format'
+import { useDreamDate } from '@/lib/sleepTracker'
 import { EMPTY_FILTERS } from '@/lib/types'
 import { Spinner } from '@/components/ui'
 
@@ -26,6 +27,8 @@ export function NightPage() {
   const navigate = useNavigate()
   const { session } = useAuth()
   const uid = session!.user.id
+  // A dream written before midnight on a tracked night still belongs to the morning after
+  const dreamDate = useDreamDate()
   const [step, setStep] = useState<Step>('wake')
   const [dreams, setDreams] = useState<SessionDream[] | null>(null)
   const [pick, setPick] = useState(0)
@@ -70,7 +73,7 @@ export function NightPage() {
     setError(null)
     try {
       const { dream: saved } = await saveNewDream(uid, {
-        date: todayISO(),
+        date: dreamDate,
         title: titleFromDump(text),
         description: text,
         lucidity: 'non-lucid',
@@ -79,7 +82,7 @@ export function NightPage() {
         entry_type: 'dream',
         favorite: false,
       }, [])
-      setDreams((list) => [{ id: saved?.id ?? null, date: todayISO(), title: titleFromDump(text), description: text, tags: [] }, ...(list ?? [])])
+      setDreams((list) => [{ id: saved?.id ?? null, date: dreamDate, title: titleFromDump(text), description: text, tags: [] }, ...(list ?? [])])
       setPick(0)
       setDraft('')
       setCue('')

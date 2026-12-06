@@ -1,19 +1,20 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { AlarmClock, Check, MoonStar, Plus, Settings2, Undo2 } from 'lucide-react'
+import { AlarmClock, BedDouble, Check, MoonStar, Plus, Settings2, Undo2 } from 'lucide-react'
 import clsx from 'clsx'
 import { fetchTags } from '@/lib/api'
 import { checklistDone, fetchSleepLogs, fmtMinutes, SLEEP_CHECKLIST, timeInBed, type SleepLog } from '@/lib/sleep'
-import { addDays, addRealityCheck, nextPlannedEvening, suggestWbtb, upcomingEvening, type PracticeDay } from '@/lib/practice'
+import { SLEEP_LATENCY_MIN, addDays, addRealityCheck, nextPlannedEvening, suggestWbtb, upcomingEvening, type PracticeDay } from '@/lib/practice'
 import { useSettings } from '@/lib/settings'
 import { genericTrigger, signOfDay, signsFromTags, type DreamSign } from '@/lib/signs'
 import { useScannedSigns } from '@/lib/useScannedSigns'
 import { findNearMisses } from '@/lib/nearMiss'
-import { fmtDate, parseLocalISO, todayISO } from '@/lib/format'
+import { fmtDate, parseLocalISO } from '@/lib/format'
+import { NEW_DAY_HOUR, clockTime, trackedTimesFor, useCheckDay, useSleepTracker } from '@/lib/sleepTracker'
 import type { Dream } from '@/lib/types'
 import { Switch } from '@/components/ui'
 
-export type ChecklistKey = 'dreams' | 'sleep' | 'wbtb' | 'rc' | 'intention' | 'alarm'
+export type ChecklistKey = 'dreams' | 'sleep' | 'wbtb' | 'rc' | 'intention' | 'alarm' | 'bed'
 
 /** In the order of the day: morning, daytime, evening. */
 const ITEMS: { key: ChecklistKey; label: string; hint: string }[] = [
@@ -23,6 +24,7 @@ const ITEMS: { key: ChecklistKey; label: string; hint: string }[] = [
   { key: 'rc', label: 'Reality checks', hint: 'Counted through the day toward your goal.' },
   { key: 'intention', label: 'Tonight’s intention', hint: 'One line to hold as you fall asleep.' },
   { key: 'alarm', label: 'Set the WBTB alarm', hint: 'Only shows on the evening of a practice night.' },
+  { key: 'bed', label: 'Go to sleep', hint: 'Shows from 6 p.m. Tap it in bed: the list stays on this day until you’re up, and your sleep log gets the times.' },
 ]
 
 interface Props {
@@ -42,7 +44,9 @@ interface Props {
  */
 export function DailyChecklist({ uid, days, todayCount, recallLine }: Props) {
   const { settings, update } = useSettings()
-  const today = todayISO()
+  const { tracking, start: startSleep } = useSleepTracker()
+  // While a night is tracked this stays on the evening it started, even past midnight
+  const today = useCheckDay()
   const [logs, setLogs] = useState<SleepLog[] | null>(null)
   const [signs, setSigns] = useState<DreamSign[]>([])
   const scanned = useScannedSigns()
@@ -72,13 +76,16 @@ export function DailyChecklist({ uid, days, todayCount, recallLine }: Props) {
   const intentionSet = settings.tonightWrittenOn === today && settings.tonightText.trim().length > 0
 
   // Tonight's plan: the alarm item, or a line under the list. Between midnight and 4 a.m. "tonight"
-  // is the night already underway, which the WBTB item covers.
-  const tonight = upcomingEvening()
+  // is the night already underway, which the WBTB item covers; a tracked night is its own evening.
+  const tonight = tracking?.day ?? upcomingEvening()
   const tonightPlanned = plan.includes(parseLocalISO(tonight).getDay()) && tonight === today
   const tonightDone = days.some((d) => d.date === addDays(tonight, 1) && d.mild_at)
   const next = nextPlannedEvening(plan)
   const wbtbPlan = useMemo(() => suggestWbtb(logs ?? [], settings.bedTime, settings.wakeTime), [logs, settings.bedTime, settings.wakeTime])
-  const alarm = wbtbPlan.alarm
+  // Counted from when the user actually went to bed, once a night is tracked
+  const alarm = tracking
+    ? clockTime(new Date(Math.round((Date.parse(tracking.start) + (SLEEP_LATENCY_MIN + wbtbPlan.sleepMin) * 60_000) / 300_000) * 300_000))
+    : wbtbPlan.alarm
 
   const scan = signOfDay(scanned, today)
   const sign = scan ? null : signOfDay(signs, today)
@@ -86,6 +93,8 @@ export function DailyChecklist({ uid, days, todayCount, recallLine }: Props) {
 
   const hidden = new Set(settings.checklistHidden)
   const hour = new Date().getHours()
+  // "This morning" prompts make no sense on a list held over from the evening
+  const morning = !tracking && hour < 10
 
   const rows: { key: ChecklistKey; done: boolean; node: ReactNode }[] = []
 
@@ -122,6 +131,7 @@ export function DailyChecklist({ uid, days, todayCount, recallLine }: Props) {
   if (!hidden.has('sleep')) {
     const done = Boolean(sleepLog)
     const inBed = sleepLog ? timeInBed(sleepLog.bed_time, sleepLog.wake_time) : null
+    const tracked = trackedTimesFor(settings.lastSleep, today)
     rows.push({
       key: 'sleep',
       done,
@@ -132,7 +142,9 @@ export function DailyChecklist({ uid, days, todayCount, recallLine }: Props) {
           detail={
             sleepLog
               ? [inBed != null && `${fmtMinutes(inBed)} in bed`, sleepLog.rested != null && `rested ${sleepLog.rested}/5`, `${checklistDone(sleepLog)}/${SLEEP_CHECKLIST.length} habits`].filter(Boolean).join(' · ')
-              : 'Bed time, wake-up, how rested. Under a minute.'
+              : tracked
+                ? <>In bed <span className="text-fg tabular-nums">{tracked.bed}–{tracked.wake}</span> ({fmtMinutes(tracked.minutes)}), tracked. Add how rested you feel.</>
+                : 'Bed time, wake-up, how rested. Under a minute.'
           }
           action={
             <Link to="/sleep" className={clsx('btn text-sm', done ? 'btn-ghost' : 'btn-primary')}>{done ? 'Edit' : 'Log'}</Link>
@@ -159,14 +171,14 @@ export function DailyChecklist({ uid, days, todayCount, recallLine }: Props) {
               'Marked in your sleep log.'
             ) : marked('wbtb') ? (
               <>Done without the app. <TextButton onClick={() => setMark('wbtb', false)}>Undo</TextButton></>
-            ) : hour < 10 ? (
+            ) : morning ? (
               <>Last night was a practice night. <TextButton onClick={() => setMark('wbtb', true)}>I did it</TextButton></>
             ) : (
               'Last night was a practice night.'
             )
           }
           action={
-            done ? null : hour < 10 ? (
+            done ? null : morning ? (
               <Link to="/night" className="btn btn-primary text-sm"><MoonStar size={14} /> Start</Link>
             ) : (
               <button type="button" className="btn text-sm" onClick={() => setMark('wbtb', true)}>I did it</button>
@@ -252,6 +264,34 @@ export function DailyChecklist({ uid, days, todayCount, recallLine }: Props) {
               <Link to="/night" className="btn btn-ghost text-sm"><MoonStar size={14} /> Night session</Link>
             ) : (
               <button type="button" className="btn btn-primary text-sm" onClick={() => setMark('alarm', true)}><AlarmClock size={14} /> It’s set</button>
+            )
+          }
+        />
+      ),
+    })
+  }
+
+  // From the evening on, and on into the small hours for a late night not yet tracked
+  if (!hidden.has('bed') && (tracking || hour >= 18 || hour < NEW_DAY_HOUR)) {
+    rows.push({
+      key: 'bed',
+      done: Boolean(tracking),
+      node: (
+        <Row
+          done={Boolean(tracking)}
+          title="Go to sleep"
+          detail={
+            tracking ? (
+              <>In bed since <span className="text-fg tabular-nums">{clockTime(tracking.start)}</span>. Tap <span className="text-fg">I’m up</span> at the top when you wake.</>
+            ) : hour < NEW_DAY_HOUR ? (
+              <>Still up? Tap when you’re in bed and this list goes back to {fmtDate(addDays(today, -1), 'EEEE')}’s.</>
+            ) : (
+              'Tap when you’re in bed. This list stays on today until you’re up.'
+            )
+          }
+          action={
+            tracking ? null : (
+              <button type="button" className="btn btn-primary text-sm" onClick={startSleep}><BedDouble size={14} /> In bed</button>
             )
           }
         />
@@ -377,7 +417,7 @@ function TextButton({ onClick, children }: { onClick: () => void; children: Reac
 /** Edits a copy, so Cancel leaves tonight's intention as it was. */
 function IntentionInput({ onDone }: { onDone: () => void }) {
   const { settings, update } = useSettings()
-  const today = todayISO()
+  const today = useCheckDay()
   const [draft, setDraft] = useState(settings.tonightText)
   const text = draft.trim()
 
@@ -413,7 +453,7 @@ function IntentionInput({ onDone }: { onDone: () => void }) {
 
 /** A moment in this morning's dream where you could have noticed you were dreaming. */
 export function MissedCue({ recent }: { recent: Dream[] }) {
-  const today = todayISO()
+  const today = useCheckDay()
   const missed = useMemo(() => findNearMisses(recent.filter((d) => d.date === today), 1)[0] ?? null, [recent, today])
   if (!missed) return null
   return (

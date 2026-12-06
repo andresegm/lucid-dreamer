@@ -18,6 +18,8 @@ import {
 } from '@/lib/sleep'
 import { fmtDate, todayISO } from '@/lib/format'
 import { useAuth } from '@/lib/auth'
+import { useSettings } from '@/lib/settings'
+import { NEW_DAY_HOUR, trackedTimesFor, useSleepTracker } from '@/lib/sleepTracker'
 import { loadPractice, practiceDays } from '@/lib/practice'
 import { ErrorBox, Field, Kpi, PageHeader, Segmented, Spinner, UseToday } from '@/components/ui'
 import { SleepDreams } from '@/components/SleepDreams'
@@ -39,6 +41,14 @@ export function SleepPage() {
   const [editing, setEditing] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const [changes, setChanges] = useState(0)
+  const { settings } = useSettings()
+  const { tracking, start: startSleep } = useSleepTracker()
+  const last = settings.lastSleep
+  // Keyed on the values, so reloading settings from the profile doesn't reset a log being edited
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const tracked = useMemo(() => trackedTimesFor(last, date), [last?.start, last?.end, last?.date, date])
+  // Times filled in from a tracked night and not yet saved
+  const [fromTracker, setFromTracker] = useState(false)
 
   const loadHistory = useCallback(() => {
     fetchSleepLogs(30).then(setHistory).catch(setError)
@@ -55,13 +65,17 @@ export function SleepPage() {
         if (cancelled) return
         // A night session logged for this morning already answers the WBTB question
         const didSession = practiceDays(uid, date).some((d) => d.date === date && d.mild_at)
-        setLog(row ?? { ...emptySleepLog(date), wbtb: didSession ? true : null })
+        const base = row ?? { ...emptySleepLog(date), wbtb: didSession ? true : null }
+        // A tracked night that ended this morning fills in whichever times are still blank
+        const fill = tracked && (!base.bed_time || !base.wake_time)
+        setLog(fill ? { ...base, bed_time: base.bed_time ?? tracked.bed, wake_time: base.wake_time ?? tracked.wake } : base)
+        setFromTracker(Boolean(fill))
         setSaved(row)
-        setEditing(!row)
+        setEditing(!row || Boolean(fill))
       })
       .catch((e) => { if (!cancelled) setError(e) })
     return () => { cancelled = true }
-  }, [date, uid])
+  }, [date, uid, tracked])
 
   const dirty = useMemo(() => {
     if (!log) return false
@@ -90,6 +104,7 @@ export function SleepPage() {
       setLog(row)
       setSaved(row)
       setEditing(false)
+      setFromTracker(false)
       loadHistory()
     } catch (e) {
       setError(e)
@@ -154,6 +169,16 @@ export function SleepPage() {
         <UseToday date={date} onClick={() => setDate(todayISO())} />
       </div>
 
+      {!tracking && (new Date().getHours() >= 18 || new Date().getHours() < NEW_DAY_HOUR) && (
+        <div className="card mb-4 flex flex-wrap items-center gap-x-3 gap-y-2" style={{ padding: '.7rem 1rem' }}>
+          <div className="min-w-0 flex-1 basis-56">
+            <div className="text-sm font-medium">Going to sleep?</div>
+            <p className="text-xs text-muted">Tap when you’re in bed and “I’m up” when you wake. Tomorrow’s log gets both times, and Home stays on today until then.</p>
+          </div>
+          <button type="button" className="btn shrink-0" onClick={startSleep}><BedDouble size={16} /> In bed</button>
+        </div>
+      )}
+
       {!log ? (
         <div className="flex items-center gap-2 text-muted"><Spinner /> Loading…</div>
       ) : !editing && saved ? (
@@ -170,6 +195,9 @@ export function SleepPage() {
                 <input type="time" className="input" value={log.wake_time ?? ''} onChange={(e) => set('wake_time', e.target.value || null)} />
               </Field>
             </div>
+            {fromTracker && (
+              <p className="text-xs text-accent mt-2">Filled in from your tracked night. Change them if they’re off.</p>
+            )}
             <p className="text-xs text-muted mt-2">
               Time in bed: <span className="text-fg font-medium tabular-nums">{fmtMinutes(inBed)}</span>
               {inBed != null && (inBed >= 480 ? ' · enough room for 8 hours' : ' · short of the 8–8.5 hour window')}

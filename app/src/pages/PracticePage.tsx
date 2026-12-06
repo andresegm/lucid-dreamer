@@ -21,7 +21,8 @@ import { useSettings } from '@/lib/settings'
 import { signsFromTags, type DreamSign } from '@/lib/signs'
 import { useScannedSigns } from '@/lib/useScannedSigns'
 import { findNearMisses } from '@/lib/nearMiss'
-import { fmtDate, todayISO } from '@/lib/format'
+import { fmtDate } from '@/lib/format'
+import { useCheckDay } from '@/lib/sleepTracker'
 import { EMPTY_FILTERS, type Dream, type DreamLite } from '@/lib/types'
 import { ErrorBox, PageHeader, Segmented } from '@/components/ui'
 import { RealityCheck } from '@/components/RealityCheck'
@@ -33,6 +34,7 @@ const pct = (n: number, of: number) => (of ? `${Math.round((n / of) * 100)}%` : 
 
 export function PracticePage() {
   const { settings, update } = useSettings()
+  const checkDay = useCheckDay()
   const { uid, days, setupNeeded, error } = usePractice(ALL_TIME)
   const [signs, setSigns] = useState<DreamSign[]>([])
   const scanned = useScannedSigns()
@@ -54,7 +56,7 @@ export function PracticePage() {
   const plan = settings.practiceNights
   const week = useMemo(() => weekNights(days, plan), [days, plan])
   const done = nightsDone(week)
-  const tonight = upcomingEvening()
+  const tonight = settings.sleepTracking?.day ?? upcomingEvening()
   const tonightState = week.find((n) => n.evening === tonight)?.state
   const next = nextPlannedEvening(plan)
   const wbtb = useMemo(() => suggestWbtb(logs, settings.bedTime, settings.wakeTime), [logs, settings.bedTime, settings.wakeTime])
@@ -67,7 +69,7 @@ export function PracticePage() {
     [days, plan],
   )
   const missed = useMemo(() => findNearMisses(recent ?? []).slice(0, 8), [recent])
-  const today = todayISO()
+  const today = checkDay
   const last7 = useMemo(
     () => Array.from({ length: 7 }, (_, i) => {
       const date = addDays(today, i - 6)

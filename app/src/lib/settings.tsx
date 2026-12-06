@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { SortOrder } from './types'
 import type { Granularity, Range } from './stats'
+import type { SleepTracking, TrackedSleep } from './sleepTracker'
 import { fetchProfile, saveProfile } from './api'
 import { configError, supabase } from './supabase'
 
@@ -41,6 +42,10 @@ export interface Settings {
   randomTags: string[]
   /** With several random tags: a dream needs any one of them, or all of them. */
   randomTagMode: 'any' | 'all'
+  /** A night in progress, from "Going to sleep" until "I'm up"; null when not tracking. */
+  sleepTracking: SleepTracking | null
+  /** The last tracked night, so that morning's sleep log can take its bed and wake times. */
+  lastSleep: TrackedSleep | null
 }
 
 export interface StatsPrefs {
@@ -89,6 +94,8 @@ export const DEFAULT_SETTINGS: Settings = {
   checklistMarks: null,
   randomTags: [],
   randomTagMode: 'any',
+  sleepTracking: null,
+  lastSleep: null,
 }
 
 export const DEFAULT_STATS_PREFS: StatsPrefs = {
@@ -106,6 +113,9 @@ function isRecord(v: unknown): v is Record<string, unknown> {
   return !!v && typeof v === 'object' && !Array.isArray(v)
 }
 
+const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)
+const isTime = (v: unknown): v is string => typeof v === 'string' && !Number.isNaN(Date.parse(v))
+
 function mergeSettings(raw: unknown): Settings {
   if (!isRecord(raw)) return { ...DEFAULT_SETTINGS }
   const merged = { ...DEFAULT_SETTINGS, ...(raw as Partial<Settings>) }
@@ -113,6 +123,10 @@ function mergeSettings(raw: unknown): Settings {
   if (!Array.isArray(merged.checklistHidden)) merged.checklistHidden = []
   if (!Array.isArray(merged.randomTags)) merged.randomTags = []
   if (merged.randomTagMode !== 'any' && merged.randomTagMode !== 'all') merged.randomTagMode = 'any'
+  const tracking = merged.sleepTracking as Partial<SleepTracking> | null
+  if (!isRecord(tracking) || !isTime(tracking.start) || !isDay(tracking.day)) merged.sleepTracking = null
+  const last = merged.lastSleep as Partial<TrackedSleep> | null
+  if (!isRecord(last) || !isTime(last.start) || !isTime(last.end) || !isDay(last.date)) merged.lastSleep = null
   const marks = merged.checklistMarks
   if (!isRecord(marks) || typeof marks.date !== 'string' || !Array.isArray(marks.keys)) merged.checklistMarks = null
   return merged
