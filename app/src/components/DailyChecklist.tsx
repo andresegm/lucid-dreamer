@@ -4,13 +4,13 @@ import { AlarmClock, BedDouble, Check, MoonStar, Plus, Settings2, Undo2 } from '
 import clsx from 'clsx'
 import { fetchTags } from '@/lib/api'
 import { checklistDone, fetchSleepLogs, fmtMinutes, SLEEP_CHECKLIST, timeInBed, type SleepLog } from '@/lib/sleep'
-import { SLEEP_LATENCY_MIN, addDays, addRealityCheck, nextPlannedEvening, suggestWbtb, upcomingEvening, type PracticeDay } from '@/lib/practice'
+import { SLEEP_LATENCY_MIN, addDays, addRealityCheck, nextPlannedEvening, suggestWbtb, type PracticeDay } from '@/lib/practice'
 import { useSettings } from '@/lib/settings'
 import { genericTrigger, signOfDay, signsFromTags, type DreamSign } from '@/lib/signs'
 import { useScannedSigns } from '@/lib/useScannedSigns'
 import { findNearMisses } from '@/lib/nearMiss'
-import { fmtDate, parseLocalISO } from '@/lib/format'
-import { NEW_DAY_HOUR, clockTime, trackedTimesFor, useCheckDay, useSleepTracker } from '@/lib/sleepTracker'
+import { fmtDate, localISO, parseLocalISO } from '@/lib/format'
+import { clockTime, trackedTimesFor, useCheckDay, useSleepTracker } from '@/lib/sleepTracker'
 import type { Dream } from '@/lib/types'
 import { Switch } from '@/components/ui'
 
@@ -45,8 +45,9 @@ interface Props {
 export function DailyChecklist({ uid, days, todayCount, recallLine }: Props) {
   const { settings, update } = useSettings()
   const { tracking, start: startSleep } = useSleepTracker()
-  // While a night is tracked this stays on the evening it started, even past midnight
+  // Stays on the evening until you're up (or 6 a.m.), even past midnight
   const today = useCheckDay()
+  const heldOver = today !== localISO(new Date())
   const [logs, setLogs] = useState<SleepLog[] | null>(null)
   const [signs, setSigns] = useState<DreamSign[]>([])
   const scanned = useScannedSigns()
@@ -75,12 +76,11 @@ export function DailyChecklist({ uid, days, todayCount, recallLine }: Props) {
   const lastNightPlanned = plan.includes(parseLocalISO(addDays(today, -1)).getDay())
   const intentionSet = settings.tonightWrittenOn === today && settings.tonightText.trim().length > 0
 
-  // Tonight's plan: the alarm item, or a line under the list. Between midnight and 4 a.m. "tonight"
-  // is the night already underway, which the WBTB item covers; a tracked night is its own evening.
-  const tonight = tracking?.day ?? upcomingEvening()
+  // Tonight's plan: the alarm item, or a line under the list. The list's day is the evening of tonight.
+  const tonight = today
   const tonightPlanned = plan.includes(parseLocalISO(tonight).getDay()) && tonight === today
   const tonightDone = days.some((d) => d.date === addDays(tonight, 1) && d.mild_at)
-  const next = nextPlannedEvening(plan)
+  const next = nextPlannedEvening(plan, new Date(), tonight)
   const wbtbPlan = useMemo(() => suggestWbtb(logs ?? [], settings.bedTime, settings.wakeTime), [logs, settings.bedTime, settings.wakeTime])
   // Counted from when the user actually went to bed, once a night is tracked
   const alarm = tracking
@@ -94,7 +94,7 @@ export function DailyChecklist({ uid, days, todayCount, recallLine }: Props) {
   const hidden = new Set(settings.checklistHidden)
   const hour = new Date().getHours()
   // "This morning" prompts make no sense on a list held over from the evening
-  const morning = !tracking && hour < 10
+  const morning = !heldOver && hour < 10
 
   const rows: { key: ChecklistKey; done: boolean; node: ReactNode }[] = []
 
@@ -271,8 +271,8 @@ export function DailyChecklist({ uid, days, todayCount, recallLine }: Props) {
     })
   }
 
-  // From the evening on, and on into the small hours for a late night not yet tracked
-  if (!hidden.has('bed') && (tracking || hour >= 18 || hour < NEW_DAY_HOUR)) {
+  // From the evening on, and into the small hours while the evening's list is still up
+  if (!hidden.has('bed') && (tracking || hour >= 18 || heldOver)) {
     rows.push({
       key: 'bed',
       done: Boolean(tracking),
@@ -283,8 +283,8 @@ export function DailyChecklist({ uid, days, todayCount, recallLine }: Props) {
           detail={
             tracking ? (
               <>In bed since <span className="text-fg tabular-nums">{clockTime(tracking.start)}</span>. Tap <span className="text-fg">I’m up</span> at the top when you wake.</>
-            ) : hour < NEW_DAY_HOUR ? (
-              <>Still up? Tap when you’re in bed and this list goes back to {fmtDate(addDays(today, -1), 'EEEE')}’s.</>
+            ) : heldOver ? (
+              <>Still up? Tap when you’re in bed. This stays {fmtDate(today, 'EEEE')}’s list until you’re up.</>
             ) : (
               'Tap when you’re in bed. This list stays on today until you’re up.'
             )

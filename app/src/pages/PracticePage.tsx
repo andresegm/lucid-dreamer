@@ -13,7 +13,6 @@ import {
   nextPlannedEvening,
   nightsDone,
   suggestWbtb,
-  upcomingEvening,
   weekNights,
 } from '@/lib/practice'
 import { usePractice } from '@/lib/usePractice'
@@ -54,19 +53,19 @@ export function PracticePage() {
   }, [])
 
   const plan = settings.practiceNights
-  const week = useMemo(() => weekNights(days, plan), [days, plan])
+  const week = useMemo(() => weekNights(days, plan, new Date(), 0, checkDay), [days, plan, checkDay])
   const done = nightsDone(week)
-  const tonight = settings.sleepTracking?.day ?? upcomingEvening()
+  const tonight = checkDay
   const tonightState = week.find((n) => n.evening === tonight)?.state
-  const next = nextPlannedEvening(plan)
+  const next = nextPlannedEvening(plan, new Date(), checkDay)
   const wbtb = useMemo(() => suggestWbtb(logs, settings.bedTime, settings.wakeTime), [logs, settings.bedTime, settings.wakeTime])
   const stats = useMemo(() => attemptStats(days, lite), [days, lite])
   const history = useMemo(
     () => Array.from({ length: HISTORY_WEEKS }, (_, i) => {
-      const nights = weekNights(days, plan, new Date(), HISTORY_WEEKS - 1 - i)
+      const nights = weekNights(days, plan, new Date(), HISTORY_WEEKS - 1 - i, checkDay)
       return { start: nights[0].evening, done: nightsDone(nights) }
     }),
-    [days, plan],
+    [days, plan, checkDay],
   )
   const missed = useMemo(() => findNearMisses(recent ?? []).slice(0, 8), [recent])
   const today = checkDay

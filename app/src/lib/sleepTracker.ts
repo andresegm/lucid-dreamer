@@ -58,12 +58,21 @@ export function wakeAt(t: SleepTracking, hhmm: string): Date {
 }
 
 /**
- * The day the daily checklist and reality checks count toward: the evening a tracked night
- * started on until the user is up, otherwise today.
+ * The day the daily checklist and reality checks count toward. Midnight doesn't end the day:
+ * a tracked night keeps the evening it started on until "I'm up", and an untracked one holds the
+ * previous day until NEW_DAY_HOUR, unless a tracked night already ended this morning.
  */
+export function checkDay(tracking: SleepTracking | null, last: TrackedSleep | null, now = new Date()): string {
+  if (tracking) return tracking.day
+  const today = localISO(now)
+  if (now.getHours() >= NEW_DAY_HOUR) return today
+  const upToday = !!last && last.date === today && localISO(new Date(last.end)) === today
+  return upToday ? today : bedDay(now)
+}
+
 export function useCheckDay(): string {
   const { settings } = useSettings()
-  return settings.sleepTracking?.day ?? todayISO()
+  return checkDay(settings.sleepTracking, settings.lastSleep)
 }
 
 /** The date a dream written now belongs to: the morning a tracked night ends on, otherwise today. */

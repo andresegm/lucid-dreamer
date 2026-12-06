@@ -243,8 +243,7 @@ export interface WeekNight { evening: string; weekday: number; planned: boolean;
  * Monday-to-Sunday evenings of the week `weeksAgo` weeks back. A night counts as done when a session
  * was saved for the morning after it, planned or not.
  */
-export function weekNights(days: PracticeDay[], plan: number[], now = new Date(), weeksAgo = 0): WeekNight[] {
-  const tonight = upcomingEvening(now)
+export function weekNights(days: PracticeDay[], plan: number[], now = new Date(), weeksAgo = 0, tonight = upcomingEvening(now)): WeekNight[] {
   const monday = addDaysFn(startOfWeek(parseLocalISO(tonight), { weekStartsOn: 1 }), -7 * weeksAgo)
   const done = new Set(days.filter((d) => d.mild_at).map((d) => d.date))
   return Array.from({ length: 7 }, (_, i) => {
@@ -262,9 +261,8 @@ export function nightsDone(nights: WeekNight[]): number {
   return nights.filter((n) => n.state === 'done').length
 }
 
-/** The next planned evening from tonight on, within a week. */
-export function nextPlannedEvening(plan: number[], now = new Date()): string | null {
-  const tonight = upcomingEvening(now)
+/** The next planned evening from tonight on, within a week. Pass `tonight` when Home holds an evening past midnight. */
+export function nextPlannedEvening(plan: number[], now = new Date(), tonight = upcomingEvening(now)): string | null {
   for (let i = 0; i < 7; i++) {
     const iso = addDays(tonight, i)
     if (plan.includes(parseLocalISO(iso).getDay())) return iso

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bedDay, morningAfter, trackedTimesFor, wakeAt } from './sleepTracker'
+import { bedDay, checkDay, morningAfter, trackedTimesFor, wakeAt } from './sleepTracker'
 
 describe('bedDay', () => {
   it('keeps the evening before 6 a.m.', () => {
@@ -35,5 +35,27 @@ describe('trackedTimesFor', () => {
     expect(trackedTimesFor(last, '2026-12-06')).toEqual({ bed: '23:40', wake: '07:10', minutes: 450 })
     expect(trackedTimesFor(last, '2026-12-05')).toBeNull()
     expect(trackedTimesFor(null, '2026-12-06')).toBeNull()
+  })
+})
+
+describe('checkDay', () => {
+  const at = (d: number, h: number, m = 0) => new Date(2026, 11, d, h, m)
+  it('holds the evening past midnight until 6 a.m.', () => {
+    expect(checkDay(null, null, at(6, 0, 35))).toBe('2026-12-05')
+    expect(checkDay(null, null, at(6, 5, 59))).toBe('2026-12-05')
+    expect(checkDay(null, null, at(6, 6, 0))).toBe('2026-12-06')
+    expect(checkDay(null, null, at(5, 23, 0))).toBe('2026-12-05')
+  })
+  it('stays on a tracked night’s evening until I’m up', () => {
+    const tracking = { start: at(6, 0, 40).toISOString(), day: '2026-12-05' }
+    expect(checkDay(tracking, null, at(6, 9, 0))).toBe('2026-12-05')
+  })
+  it('moves on once a tracked night ended this morning, even before 6 a.m.', () => {
+    const last = { start: at(5, 23, 0).toISOString(), end: at(6, 5, 0).toISOString(), date: '2026-12-06' }
+    expect(checkDay(null, last, at(6, 5, 10))).toBe('2026-12-06')
+  })
+  it('ignores an evening nap that ended before midnight', () => {
+    const last = { start: at(5, 20, 0).toISOString(), end: at(5, 21, 0).toISOString(), date: '2026-12-06' }
+    expect(checkDay(null, last, at(6, 0, 30))).toBe('2026-12-05')
   })
 })

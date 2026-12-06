@@ -90,7 +90,7 @@ export function DashboardPage() {
   }, [lite, todayCount])
 
   const plan = settings.practiceNights
-  const practiceDone = useMemo(() => nightsDone(weekNights(days, plan)), [days, plan])
+  const practiceDone = useMemo(() => nightsDone(weekNights(days, plan, new Date(), 0, today)), [days, plan, today])
 
   const kpis = useMemo(() => {
     if (!lite) return null
