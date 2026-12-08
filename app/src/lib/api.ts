@@ -2,6 +2,7 @@ import { supabase } from './supabase'
 import type { Dream, DreamFilters, DreamInput, DreamLite, Tag } from './types'
 import { searchTerms } from './format'
 import { DREAMS_CHANGED } from './toast'
+import type { HiddenParts } from './hidden'
 
 const DREAM_SELECT =
   'id, date, title, description, lucidity, induction_method, induction_notes, wbtb, entry_type, favorite, source, created_at, updated_at, dream_tags(tags(id, name, color))'
@@ -287,18 +288,20 @@ export async function createDream(
   input: DreamInput,
   source = 'app',
   id?: string,
-  extra?: { created_at?: string },
+  extra?: { created_at?: string; hidden?: HiddenParts },
 ): Promise<Dream | null> {
   const { tagIds, ...fields } = input
-  const row = { ...fields, source, ...(id ? { id } : {}), ...extra }
+  const { hidden, ...more } = extra ?? {}
+  const row = { ...fields, source, ...(id ? { id } : {}), ...more }
   const { data, error } = await supabase.from('dreams').insert(row).select('id').single()
   if (error && !(id && error.code === '23505')) throw error
   const dreamId: string = data?.id ?? id!
   await setDreamTags(dreamId, tagIds)
+  if (hidden && Object.keys(hidden).length) await writeHiddenParts(dreamId, hidden, null)
   return fetchDream(dreamId)
 }
 
-export type ImportDraft = Omit<DreamInput, 'tagIds'> & { tagNames: string[] }
+export type ImportDraft = Omit<DreamInput, 'tagIds'> & { tagNames: string[]; hidden?: HiddenParts }
 
 /** Date + title + body only, for import dedupe. Avoids downloading tags and metadata. */
 async function fetchImportKeys(): Promise<Set<string>> {
@@ -331,23 +334,36 @@ export async function importEntries(rows: ImportDraft[]): Promise<{ created: num
       entry_type: row.entry_type,
       favorite: row.favorite,
       tagIds: tags.map((t) => t.id),
-    }, 'import')
+    }, 'import', undefined, row.hidden ? { hidden: row.hidden } : undefined)
     seen.add(key)
     created++
   }
   return { created, skipped }
 }
 
-/** Returns null when a locked tag hides the saved dream. */
-export async function updateDream(id: string, input: DreamInput): Promise<Dream | null> {
+/**
+ * Returns null when a locked tag hides the saved dream.
+ * `hidden`: parts written or changed in the form, and the parts its text still points to; any other part is deleted.
+ * Parts the form never loaded (hidden text not shown) stay as they are.
+ */
+export async function updateDream(id: string, input: DreamInput, hidden?: { set: HiddenParts; keep: number[] }): Promise<Dream | null> {
   const { tagIds, ...fields } = input
   const { error } = await supabase.from('dreams').update(fields).eq('id', id)
   if (error) throw error
   await setDreamTags(id, tagIds)
+  if (hidden) await writeHiddenParts(id, hidden.set, hidden.keep)
   return fetchDream(id)
 }
 
+/** Only the text: for splitting a dream while the rest of the form is still being edited. */
+export async function updateDreamText(id: string, description: string): Promise<void> {
+  const { error } = await supabase.from('dreams').update({ description }).eq('id', id)
+  dropJournal()
+  if (error) throw error
+}
+
 export async function deleteDream(id: string): Promise<void> {
+  await keepHiddenForUndo([id])
   const { error } = await supabase.from('dreams').delete().eq('id', id)
   dropJournal()
   if (error) throw error
@@ -355,9 +371,106 @@ export async function deleteDream(id: string): Promise<void> {
 
 export async function deleteDreams(ids: string[]): Promise<void> {
   if (!ids.length) return
+  await keepHiddenForUndo(ids)
   const { error } = await supabase.from('dreams').delete().in('id', ids)
   dropJournal()
   if (error) throw error
+}
+
+// ---------------------------------------------------------------------------------------------
+// Hidden text (supabase/hidden-text.sql). Read only while hidden text is shown, to save, or to undo a delete.
+
+const HIDDEN = 'dream_hidden'
+
+function missingTable(e: unknown): boolean {
+  const err = e as { code?: string; message?: string } | null
+  return err?.code === '42P01' || err?.code === 'PGRST205' || /(could not find the table|does not exist).*dream_hidden|dream_hidden.*does not exist/i.test(err?.message ?? '')
+}
+
+let hiddenReady: Promise<boolean> | null = null
+
+/** False until supabase/hidden-text.sql has been run. Nothing can be hidden before then. */
+export function hiddenTextReady(): Promise<boolean> {
+  if (hiddenReady) return hiddenReady
+  const check = (async () => {
+    const { error } = await supabase.from(HIDDEN).select('part').limit(1)
+    if (!error) return true
+    if (missingTable(error)) return false
+    throw error
+  })()
+  hiddenReady = check
+  // Only a yes is kept: the table may be added while the app is open
+  check.then((ok) => { if (!ok && hiddenReady === check) hiddenReady = null }, () => { if (hiddenReady === check) hiddenReady = null })
+  return check
+}
+
+/** The hidden parts of these dreams, by dream id. */
+export async function fetchHiddenParts(dreamIds: string[]): Promise<Map<string, HiddenParts>> {
+  const out = new Map<string, HiddenParts>()
+  const ids = Array.from(new Set(dreamIds))
+  for (let i = 0; i < ids.length; i += 100) {
+    const { data, error } = await supabase.from(HIDDEN).select('dream_id, part, body').in('dream_id', ids.slice(i, i + 100))
+    if (error) {
+      if (missingTable(error)) return out
+      throw error
+    }
+    for (const r of data ?? []) out.set(r.dream_id, { ...out.get(r.dream_id), [r.part]: r.body })
+  }
+  return out
+}
+
+/** Every hidden part, for a backup made while hidden text is shown. */
+export async function fetchAllHiddenParts(): Promise<Map<string, HiddenParts>> {
+  const out = new Map<string, HiddenParts>()
+  try {
+    const data = await fetchEvery((from, to) =>
+      supabase.from(HIDDEN).select('dream_id, part, body').order('dream_id').order('part').range(from, to),
+    )
+    for (const r of data) out.set(r.dream_id, { ...out.get(r.dream_id), [r.part]: r.body })
+  } catch (e) {
+    if (!missingTable(e)) throw e
+  }
+  return out
+}
+
+/** Write `set`; with `keep`, delete every other part of the dream. */
+async function writeHiddenParts(dreamId: string, set: HiddenParts, keep: number[] | null): Promise<void> {
+  const rows = Object.entries(set).map(([part, body]) => ({ dream_id: dreamId, part: Number(part), body, updated_at: new Date().toISOString() }))
+  if (rows.length) {
+    const { error } = await supabase.from(HIDDEN).upsert(rows, { onConflict: 'dream_id,part' })
+    if (error) {
+      if (missingTable(error)) throw new Error('Hidden text isn’t set up on the database yet (supabase/hidden-text.sql).')
+      throw error
+    }
+  }
+  if (keep) {
+    let q = supabase.from(HIDDEN).delete().eq('dream_id', dreamId)
+    if (keep.length) q = q.not('part', 'in', `(${keep.join(',')})`)
+    const { error } = await q
+    if (error && !missingTable(error)) throw error
+  }
+}
+
+/** Move parts from one dream to another, when part of a dream becomes a dream of its own (or back). */
+export async function moveHiddenParts(fromId: string, toId: string, parts: number[]): Promise<void> {
+  if (!parts.length) return
+  const { error } = await supabase.from(HIDDEN).update({ dream_id: toId }).eq('dream_id', fromId).in('part', parts)
+  if (error && !missingTable(error)) throw error
+}
+
+export async function setHiddenParts(dreamId: string, set: HiddenParts): Promise<void> {
+  if (Object.keys(set).length) await writeHiddenParts(dreamId, set, null)
+}
+
+/** A deleted dream takes its hidden parts with it; Undo puts them back from here. */
+const deletedHidden = new Map<string, HiddenParts>()
+
+async function keepHiddenForUndo(ids: string[]) {
+  try {
+    for (const [id, parts] of await fetchHiddenParts(ids)) deletedHidden.set(id, parts)
+  } catch {
+    /* the delete still goes ahead; only Undo would come back without them */
+  }
 }
 
 /** Put a deleted dream back exactly as it was: same id, tags, and original date added. */
@@ -377,8 +490,9 @@ export async function restoreDream(d: Dream): Promise<void> {
     },
     d.source,
     d.id,
-    { created_at: d.created_at },
+    { created_at: d.created_at, hidden: deletedHidden.get(d.id) },
   )
+  deletedHidden.delete(d.id)
 }
 
 export async function setFavorite(id: string, favorite: boolean): Promise<void> {

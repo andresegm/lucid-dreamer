@@ -3,7 +3,10 @@ import { CalendarPlus, Check, Download, LogOut, RotateCcw, Smartphone, Upload } 
 import clsx from 'clsx'
 import { ACCENT_PRESETS, useSettings, type AutoTagMode, type Density, type Theme } from '@/lib/settings'
 import { useAuth } from '@/lib/auth'
-import { fetchAllFull, importEntries } from '@/lib/api'
+import { fetchAllFull, fetchAllHiddenParts, importEntries } from '@/lib/api'
+import { hasHidden, readableText } from '@/lib/hidden'
+import { usePrivacy } from '@/lib/privacy'
+import { HiddenToggle } from '@/components/HiddenText'
 import { parseImport } from '@/lib/impex'
 import type { SortOrder } from '@/lib/types'
 import { Field, PageHeader, Segmented, Spinner, Switch } from '@/components/ui'
@@ -17,6 +20,7 @@ import { fmtDate } from '@/lib/format'
 export function SettingsPage() {
   const { settings, update, reset } = useSettings()
   const { signOut, email } = useAuth()
+  const { shown: hiddenShown } = usePrivacy()
   const [exporting, setExporting] = useState<null | 'json' | 'txt' | 'csv'>(null)
   const [importing, setImporting] = useState(false)
   const [importNote, setImportNote] = useState<string | null>(null)
@@ -46,7 +50,10 @@ export function SettingsPage() {
   async function exportAs(kind: 'json' | 'txt' | 'csv') {
     setExporting(kind)
     try {
-      const dreams = await fetchAllFull()
+      const all = await fetchAllFull()
+      // Hidden text goes into a backup only while it is shown; otherwise each part is "[hidden]"
+      const hidden = hiddenShown && all.some((d) => hasHidden(d.description)) ? await fetchAllHiddenParts() : null
+      const dreams = all.map((d) => ({ ...d, description: kind === 'json' && hidden ? d.description : readableText(d.description, hidden?.get(d.id) ?? (hidden ? {} : null)) }))
       const ext = kind
       let content = '', mime = 'text/plain'
       if (kind === 'json') {
@@ -55,7 +62,8 @@ export function SettingsPage() {
         content = JSON.stringify({
           app: 'Lucid',
           exported_at: new Date().toISOString(),
-          dreams,
+          // A shown backup keeps the ⟦hidden N⟧ markers and the parts, so an import hides them again
+          dreams: hidden ? dreams.map((d) => (hasHidden(d.description) ? { ...d, hidden: hidden.get(d.id) ?? {} } : d)) : dreams,
           sleep_logs: sleepLogs.map(({ id: _id, ...log }) => { void _id; return log }),
           practice_days: practiceDays,
         }, null, 2)
@@ -219,6 +227,9 @@ export function SettingsPage() {
         <Field label="Locked tags" hint="A locked tag disappears from Tags and Stats, and every dream that carries it is hidden from the list, search, filters, Home, and export. Unlock it here to bring them back. A passcode keeps someone holding your unlocked phone from doing that." className="mt-5">
           <LockedTags />
         </Field>
+        <Field label="Hidden text" hint="Select part of a dream while writing or editing it and tap Hide. The rest of the dream stays readable; that part shows as a chip in the dream, the list, copies and export, and is left out of search, tags and the dream-sign scan. Show it in every dream at once with the passcode, and hide it again with one tap. It hides again when the app reloads." className="mt-5">
+          <HiddenToggle />
+        </Field>
       </section>
 
       <section className="card mb-4">
@@ -226,7 +237,7 @@ export function SettingsPage() {
         <p className="text-xs text-muted mb-4">
           <span className="text-fg">.json</span> is the full backup: dreams, sleep logs, and practice (night sessions and reality checks).
           {' '}<span className="text-fg">.txt</span> and <span className="text-fg">.csv</span> hold dreams only, for reading or a spreadsheet.
-          {' '}Dreams under a locked tag are left out.
+          {' '}Dreams under a locked tag are left out, and so is hidden text unless it is shown.
         </p>
         <div className="flex flex-wrap gap-2">
           {(['txt', 'json', 'csv'] as const).map((k) => (

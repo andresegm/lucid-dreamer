@@ -11,7 +11,7 @@ React + Vite + Tailwind in `app/`. Supabase for Postgres, Auth, and an optional 
 ## What’s in the app
 
 - **Home** — morning cue, tonight’s line, streak, recent dreams, 12-week recall
-- **Write now / New dream** — dump, full entry, or voice (2 recordings per UTC day, 5 minutes each); a new entry written offline is kept on the device and uploads when the connection returns
+- **Write now / New dream** — dump, full entry, or voice (2 recordings per UTC day, 5 minutes each); a new entry written offline is kept on the device and uploads when the connection returns. Select text while writing or editing to **Add to new dream** (saved at once for the same date and taken out of this one, with Undo) or **Hide** it
 - **Dreams** — search that matches parts of words and tag names, filters, same-night grouping, multi-select to tag or delete, undo after a delete
 - **Tag page** — span, lucidity, related tags, the dreams themselves
 - **Practice** — plan Wake Back To Bed nights and see how many you did, a suggested alarm time from your usual bedtime, a reality-check counter triggered by your own dream signs (from the last dream-sign scan when there is one, otherwise your most used tags), missed cues found in recent dreams, and lucidity counted per attempt
@@ -20,7 +20,8 @@ React + Vite + Tailwind in `app/`. Supabase for Postgres, Auth, and an optional 
 - **Stats** — Recall, Lucid (with an AI scan of your last 10–50 dreams for dream signs, once a day), Patterns (emotion radar, top tags, pairs)
 - **Learn** — lucid dreaming basics, sleep stages, recall, journaling, induction methods
 - **Tags** — rename, merge, color, tag every entry containing a word or phrase, and recurring words that aren’t tags yet
-- **Settings** — appearance (synced to your profile), auto-tag, auto-lock, locked tags with an optional passcode, calendar reminders (morning, bedtime, optional reality-check nudges and a WBTB alert), emotion-scan beta, export and import
+- **Hidden text** — any number of parts of a dream can be hidden. The rest stays readable; each part shows as a chip in the dream, list previews, copies and export, and is left out of search, auto-tag and the dream-sign scan. One tap plus the passcode shows the hidden parts of every dream; one tap hides them again (as does a reload)
+- **Settings** — appearance (synced to your profile), auto-tag, auto-lock, locked tags and hidden text with one privacy passcode, calendar reminders (morning, bedtime, optional reality-check nudges and a WBTB alert), emotion-scan beta, export and import
 
 ## Run locally
 
@@ -39,7 +40,7 @@ npm run dev                 # http://localhost:5173
 
 The live project already has tables, RLS, and Auth. Only do this for a **new** Supabase project.
 
-1. Run in the SQL Editor, in order: `per-user.sql`, `lockdown.sql`, `profiles.sql`, `voice.sql`, `hardening.sql`, `sleep.sql`, `tag-lock.sql`, `practice.sql`, `dream-signs.sql`
+1. Run in the SQL Editor, in order: `per-user.sql`, `lockdown.sql`, `profiles.sql`, `voice.sql`, `hardening.sql`, `sleep.sql`, `tag-lock.sql`, `practice.sql`, `dream-signs.sql`, `hidden-text.sql`
 2. **Authentication → Email** — enable Email, Confirm email, and signup
 3. **URL Configuration** — Site URL and redirects = your app origin
 4. Deploy `app/` as a static SPA (Vercel: root `app`, `npm run build`, output `dist`) with the two `VITE_*` variables (plus optional `VITE_SENTRY_DSN` for error reports)
@@ -65,6 +66,7 @@ RLS on every table; each row is limited to `auth.uid()`.
 - `tags` / `dream_tags` — names unique per user; a `locked` tag hides itself and its dreams
 - `visible_dreams` — dreams minus any with a locked tag, plus `search_text` and `tag_ids` for search and tag filters; the app reads dreams only through this view
 - `profiles` — settings and Stats filters
+- `dream_hidden` — hidden parts of a dream (dream, part number, text). The dream's text keeps a `⟦hidden N⟧` marker where each part was; the app reads this table only while hidden text is shown, to save, or to undo a delete. Until `hidden-text.sql` is run, Hide explains that it needs it and changes nothing
 - `practice_days` — one row per day: reality checks counted, and the night session done for that morning (cue, dream used). Until `practice.sql` is run, these stay on the device and upload once the table exists
 - `voice_daily` — recordings used today (UTC), incremented only by `claim_voice_use()`
 - `dream_sign_scans` — the day of the last dream-sign scan and its result, written only by the `dream-signs` function

@@ -16,6 +16,8 @@ import { Segmented, UseToday } from '@/components/ui'
 import { useAuth } from '@/lib/auth'
 import { useDreamDate } from '@/lib/sleepTracker'
 import { readCapture, writeCapture, writeFormDraft } from '@/lib/drafts'
+import { concealHidden, hiddenKeys, pickParts, type HiddenParts } from '@/lib/hidden'
+import { HiddenPartsPanel, useSelectionTools, type TextState } from '@/components/SelectionTools'
 
 export function CapturePage() {
   const navigate = useNavigate()
@@ -25,6 +27,10 @@ export function CapturePage() {
   const dreamDate = useDreamDate()
   const [date, setDate] = useState(() => boot?.date || dreamDate)
   const [text, setText] = useState(() => boot?.text ?? '')
+  // Parts hidden while writing; saved with the dream
+  const [hidden, setHidden] = useState<HiddenParts>(() => boot?.hidden ?? {})
+  const textState = useRef<TextState>({ text, hidden })
+  textState.current = { text, hidden }
   const [allTags, setAllTags] = useState<Tag[]>([])
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -38,11 +44,13 @@ export function CapturePage() {
   useEffect(() => { fetchTags(true).then(setAllTags).catch(() => {}) }, [])
   useEffect(() => {
     if (discarded.current) return
-    writeCapture(uid, text.trim() ? { text, date, emotions: emotionOn, lucidity, wbtb } : null)
-  }, [text, date, emotionOn, lucidity, wbtb, uid])
+    writeCapture(uid, text.trim() ? { text, date, emotions: emotionOn, lucidity, wbtb, hidden } : null)
+  }, [text, date, emotionOn, lucidity, wbtb, hidden, uid])
 
-  const words = useMemo(() => wordCount(text), [text])
-  const suggestions = useMemo(() => suggestTags(text, allTags, []), [text, allTags])
+  // Hidden words don't count, title or tag the dream
+  const plain = useMemo(() => concealHidden(text), [text])
+  const words = useMemo(() => wordCount(plain), [plain])
+  const suggestions = useMemo(() => suggestTags(concealHidden(text, ' '), allTags, []), [text, allTags])
   const matches = useMemo(() => suggestions.filter((s) => s.exists), [suggestions])
   const impliedEmotions = useMemo(
     () => new Set(suggestions.filter((s) => isEmotion(s.name)).map((s) => s.name.toLowerCase())),
@@ -67,6 +75,22 @@ export function CapturePage() {
   }, [matches, activeEmotions])
   const canSave = text.trim().length > 0 && !saving
 
+  const setTextState = (next: TextState) => {
+    setText(next.text)
+    setHidden(next.hidden)
+  }
+  const tools = useSelectionTools({
+    textarea: ta,
+    ready: true,
+    get: () => textState.current,
+    set: setTextState,
+    userId: uid,
+    date,
+    entryType: 'dream',
+    tags: allTags,
+    autoTag: true,
+  })
+
   async function save() {
     if (!canSave) return
     setSaving(true)
@@ -74,7 +98,7 @@ export function CapturePage() {
     try {
       const { dream: saved, queued } = await saveNewDream(uid, {
         date,
-        title: titleFromDump(text),
+        title: titleFromDump(plain),
         description: text.trim(),
         lucidity,
         induction_method: null,
@@ -82,7 +106,7 @@ export function CapturePage() {
         wbtb,
         entry_type: 'dream',
         favorite: false,
-      }, saveNames)
+      }, saveNames, pickParts(hidden, hiddenKeys(text)))
       discarded.current = true
       writeCapture(uid, null)
       if (queued) showToast('No connection. Saved on this device; it uploads when you’re back online.')
@@ -99,7 +123,7 @@ export function CapturePage() {
     if (text.trim()) {
       writeFormDraft(uid, {
         date,
-        title: titleFromDump(text),
+        title: titleFromDump(plain),
         description: text,
         lucidity,
         induction_method: '',
@@ -109,6 +133,7 @@ export function CapturePage() {
         entry_type: 'dream',
         favorite: false,
         tags: saveNames,
+        hidden,
       })
       writeCapture(uid, null)
     }
@@ -192,6 +217,7 @@ export function CapturePage() {
         minPx={160}
         maxPx={320}
       />
+      <HiddenPartsPanel text={text} local={hidden} saved={null} onChange={setTextState} />
 
       {error && <div className="card text-sm text-danger mt-3">{error}</div>}
 
@@ -205,6 +231,7 @@ export function CapturePage() {
         onDone={() => { ta.current?.blur(); setFieldFocused(false) }}
         onDiscard={discard}
         confirmDiscard={text.trim().length > 0}
+        extra={tools.bar}
       />
     </div>
   )

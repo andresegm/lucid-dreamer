@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Check } from 'lucide-react'
 import { VoiceRecord } from '@/components/VoiceRecord'
 import { Spinner } from '@/components/ui'
@@ -28,6 +28,8 @@ type WriteTrayProps = {
   /** Ask before discarding. Empty writes leave on the first tap. */
   confirmDiscard?: boolean
   discardTitle?: string
+  /** A row above the buttons, e.g. actions for the selected text. */
+  extra?: ReactNode
 }
 
 /**
@@ -45,6 +47,7 @@ export function WriteTray({
   onDiscard,
   confirmDiscard = false,
   discardTitle = 'Discard this dream?',
+  extra,
 }: WriteTrayProps) {
   const keyboardInset = useKeyboardInset()
   const keyboardOpen = keyboardInset > 60
@@ -77,6 +80,7 @@ export function WriteTray({
         paddingBottom: keyboardOpen ? '0.55rem' : '0.65rem',
       }}
     >
+      {extra && !armed && <div className="max-w-3xl mx-auto mb-2">{extra}</div>}
       {armed ? (
         <div className="max-w-3xl mx-auto">
           <p className="text-sm font-medium mb-2">{discardTitle}</p>

@@ -2,6 +2,7 @@ import { lazy, Suspense, type ComponentType } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { SettingsProvider } from '@/lib/settings'
 import { AuthProvider, useAuth } from '@/lib/auth'
+import { PrivacyProvider } from '@/lib/privacy'
 import { configError } from '@/lib/supabase'
 import { Layout } from '@/components/Layout'
 import { LandingPage } from '@/pages/LandingPage'
@@ -136,9 +137,11 @@ export default function App() {
       ) : (
         <ErrorBoundary fallback={<CrashScreen />}>
           <AuthProvider>
-            <BrowserRouter>
-              <Gate />
-            </BrowserRouter>
+            <PrivacyProvider>
+              <BrowserRouter>
+                <Gate />
+              </BrowserRouter>
+            </PrivacyProvider>
           </AuthProvider>
         </ErrorBoundary>
       )}

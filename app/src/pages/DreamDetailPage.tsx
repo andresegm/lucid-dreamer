@@ -9,12 +9,16 @@ import type { Dream, Tag } from '@/lib/types'
 import { INDUCTION_DESCRIPTIONS, type InductionMethod } from '@/lib/types'
 import { excerpt, fmtDate, lucidityClass, lucidityLabel, tagChipStyle, wordCount } from '@/lib/format'
 import { EmptyState, ErrorBox, Modal, Skeleton } from '@/components/ui'
+import { concealHidden, hasHidden, readableText, type HiddenParts } from '@/lib/hidden'
+import { useHiddenParts } from '@/lib/privacy'
+import { HiddenText, HiddenToggle } from '@/components/HiddenText'
 
-function dreamShareText(dream: Dream): string {
+/** Hidden parts are copied only while they are shown. */
+function dreamShareText(dream: Dream, parts: HiddenParts | null): string {
   const title = dream.title?.trim() || 'Untitled'
   const date = fmtDate(dream.date, 'EEEE, MMMM d, yyyy')
   const lucidity = dream.entry_type === 'note' ? 'Note' : lucidityLabel(dream.lucidity)
-  const body = dream.description.trim()
+  const body = readableText(dream.description, parts).trim()
   return `${title}\nDate: ${date}\nLucidity: ${lucidity}\n\n${body}`
 }
 
@@ -54,6 +58,7 @@ export function DreamDetailPage() {
   const [error, setError] = useState<unknown>(null)
   const [confirm, setConfirm] = useState(false)
   const [copied, setCopied] = useState(false)
+  const hiddenParts = useHiddenParts(dream?.id, dream?.description)
 
   useEffect(() => {
     if (!id) return
@@ -96,7 +101,7 @@ export function DreamDetailPage() {
 
   async function share() {
     if (!dream) return
-    const ok = await copyText(dreamShareText(dream))
+    const ok = await copyText(dreamShareText(dream, hiddenParts))
     if (ok) setCopied(true)
   }
 
@@ -141,6 +146,7 @@ export function DreamDetailPage() {
           <ArrowLeft size={16} /> Back
         </button>
         <div className="flex items-center gap-1 shrink-0">
+          {hasHidden(dream.description) && <HiddenToggle compact />}
           <button className={clsx('btn btn-icon', dream.favorite && 'text-lucid')} onClick={toggleFav} aria-label="Toggle favorite">
             <Star size={18} className={dream.favorite ? 'fill-current' : ''} />
           </button>
@@ -186,7 +192,7 @@ export function DreamDetailPage() {
             {t.name}
           </Link>
         ))}
-        <span className="text-xs text-faint sm:ml-auto">{wordCount(dream.description)} words</span>
+        <span className="text-xs text-faint sm:ml-auto">{wordCount(readableText(dream.description, hiddenParts))} words</span>
       </div>
 
       {dream.induction_notes && (
@@ -197,7 +203,7 @@ export function DreamDetailPage() {
       )}
 
       <article className="card mt-5 prose-dream min-w-0 max-w-full overflow-hidden" style={{ padding: 'calc(var(--card-pad) * 1.4)' }}>
-        {paragraphs.length ? paragraphs.map((p, i) => <p key={i}>{p}</p>) : <p className="text-faint italic">No description.</p>}
+        {paragraphs.length ? paragraphs.map((p, i) => <p key={i}><HiddenText text={p} parts={hiddenParts} /></p>) : <p className="text-faint italic">No description.</p>}
       </article>
 
       {captured && (
@@ -228,7 +234,7 @@ export function DreamDetailPage() {
                   ))}
                   {shared.length > 4 && <span className="chip text-faint">+{shared.length - 4}</span>}
                 </div>
-                {r.description && <p className="text-sm text-muted mt-1.5 line-clamp-2 break-words">{excerpt(r.description, 160)}</p>}
+                {r.description && <p className="text-sm text-muted mt-1.5 line-clamp-2 break-words">{excerpt(concealHidden(r.description), 160)}</p>}
               </Link>
             ))}
           </div>

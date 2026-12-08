@@ -13,6 +13,8 @@ export type CaptureDraft = {
   emotions: Record<string, boolean>
   lucidity: Lucidity
   wbtb: boolean
+  /** Parts hidden while writing, not yet saved. */
+  hidden: Record<string, string>
   updatedAt: number
 }
 
@@ -31,6 +33,8 @@ export type DreamFormDraft = {
   entry_type?: string
   favorite?: boolean
   tags?: string[]
+  /** Parts hidden while writing, not yet saved. */
+  hidden?: Record<string, string>
   updatedAt?: number
 }
 
@@ -101,6 +105,14 @@ function readEmotions(value: unknown): Record<string, boolean> {
   return out
 }
 
+/** Part number → text, from a stored draft. */
+export function readHidden(value: unknown): Record<string, string> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
+  const out: Record<string, string> = {}
+  for (const [k, v] of Object.entries(value)) if (/^\d+$/.test(k) && typeof v === 'string') out[k] = v
+  return out
+}
+
 export function readCapture(userId: string): CaptureDraft | null {
   const raw = readRaw(userId, 'capture')
   if (!raw?.trim()) return null
@@ -114,13 +126,14 @@ export function readCapture(userId: string): CaptureDraft | null {
         emotions: readEmotions(parsed.emotions),
         lucidity: asLucidity(parsed.lucidity),
         wbtb: parsed.wbtb === true,
+        hidden: readHidden(parsed.hidden),
         updatedAt: typeof parsed.updatedAt === 'number' ? parsed.updatedAt : 0,
       }
     }
   } catch {
     /* older drafts stored the dump as plain text */
   }
-  return { text: raw, date: '', emotions: {}, lucidity: 'non-lucid', wbtb: false, updatedAt: 0 }
+  return { text: raw, date: '', emotions: {}, lucidity: 'non-lucid', wbtb: false, hidden: {}, updatedAt: 0 }
 }
 
 export function writeCapture(
@@ -138,6 +151,7 @@ export function writeCapture(
     && prev.date === draft.date
     && prev.lucidity === draft.lucidity
     && prev.wbtb === draft.wbtb
+    && JSON.stringify(prev.hidden) === JSON.stringify(draft.hidden)
     && JSON.stringify(prev.emotions) === JSON.stringify(draft.emotions)
   if (same) return
   commit(key, JSON.stringify({ ...draft, updatedAt: Date.now() }), prev == null)
@@ -183,6 +197,7 @@ function formPayload(form: DreamFormDraft): string {
     entry_type: form.entry_type ?? 'dream',
     favorite: !!form.favorite,
     tags: form.tags ?? [],
+    hidden: form.hidden ?? {},
   })
 }
 

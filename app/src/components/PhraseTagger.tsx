@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Tags } from 'lucide-react'
 import { appendDreamTags, ensureTags, fetchDreamTexts } from '@/lib/api'
 import { phrasePattern } from '@/lib/autotag'
+import { concealHidden } from '@/lib/hidden'
 import { Modal, Spinner } from '@/components/ui'
 
 type Text = { id: string; title: string; description: string }
@@ -21,7 +22,7 @@ export function PhraseTagger({ onClose, onDone, initialPhrase = '' }: { onClose:
   const matches = useMemo(() => {
     const re = phrasePattern(phrase)
     if (!re || !texts) return []
-    return texts.filter((d) => re.test(d.title) || re.test(d.description))
+    return texts.filter((d) => re.test(d.title) || re.test(concealHidden(d.description, ' ')))
   }, [phrase, texts])
 
   const tagName = name.trim() || phrase.trim().replace(/\s+/g, ' ')

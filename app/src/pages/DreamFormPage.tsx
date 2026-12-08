@@ -11,7 +11,10 @@ import { appendTranscript } from '@/lib/voice'
 import { suggestTags, type Suggestion } from '@/lib/autotag'
 import { useSettings } from '@/lib/settings'
 import { useAuth } from '@/lib/auth'
-import { formDraftOpen, readEditDraft, readFormDraft, writeEditDraft, writeFormDraft, type DreamFormDraft } from '@/lib/drafts'
+import { formDraftOpen, readEditDraft, readFormDraft, readHidden, writeEditDraft, writeFormDraft, type DreamFormDraft } from '@/lib/drafts'
+import { concealHidden, hasHidden, hiddenKeys, pickParts, type HiddenParts } from '@/lib/hidden'
+import { useHiddenParts, usePrivacy } from '@/lib/privacy'
+import { HiddenPartsPanel, useSelectionTools, type TextState } from '@/components/SelectionTools'
 import { ErrorBox, Field, Segmented, Spinner, Switch, UseToday } from '@/components/ui'
 import { TagPicker } from '@/components/TagPicker'
 import { EmotionChips } from '@/components/EmotionChips'
@@ -30,6 +33,8 @@ interface FormState {
   entry_type: EntryType
   favorite: boolean
   tags: string[] // names
+  /** Parts hidden or changed here and not saved yet; saved ones stay in the database. */
+  hidden: HiddenParts
 }
 
 /** WBTB is a toggle paired with a method, not a method of its own. */
@@ -65,6 +70,11 @@ export function DreamFormPage({ mode }: { mode: 'new' | 'edit' }) {
     return emptyForm()
   })
   const set = <K extends keyof FormState>(k: K, v: FormState[K]) => setF((s) => ({ ...s, [k]: v }))
+  const fRef = useRef(f)
+  fRef.current = f
+  const { forget } = usePrivacy()
+  // The parts already saved, while hidden text is shown
+  const savedParts = useHiddenParts(mode === 'edit' ? id : null, editBase?.form.description)
 
   useEffect(() => { fetchTags(true).then(setAllTags).catch(() => {}) }, [])
   const pickerTags = useMemo(() => allTags.filter((t) => !t.locked), [allTags])
@@ -114,7 +124,7 @@ export function DreamFormPage({ mode }: { mode: 'new' | 'edit' }) {
   useEffect(() => {
     if (autoTagMode === 'off' || loading) { setSuggestions([]); return }
     const timer = setTimeout(() => {
-      const found = suggestTags(`${f.title}\n${f.description}`, allTags, f.tags).filter((s) => !dismissed.current.has(s.name.toLowerCase()))
+      const found = suggestTags(`${f.title}\n${concealHidden(f.description, ' ')}`, allTags, f.tags).filter((s) => !dismissed.current.has(s.name.toLowerCase()))
       if (autoTagMode === 'auto') {
         const apply = found.filter((s) => s.exists).map((s) => s.name)
         if (apply.length) {
@@ -141,9 +151,36 @@ export function DreamFormPage({ mode }: { mode: 'new' | 'edit' }) {
     set('tags', [...f.tags, name])
   }
 
-  const words = useMemo(() => wordCount(f.description), [f.description])
-  // Same rule as Write now: an empty title becomes the dream's first line
-  const title = f.title.trim() || (f.description.trim() ? titleFromDump(f.description) : '')
+  const words = useMemo(() => wordCount(concealHidden(f.description)), [f.description])
+  // Same rule as Write now: an empty title becomes the dream's first line (a hidden part stays hidden there too)
+  const title = f.title.trim() || (f.description.trim() ? titleFromDump(concealHidden(f.description)) : '')
+
+  const tools = useSelectionTools({
+    textarea: dreamTa,
+    ready: !loading,
+    get: () => ({ text: fRef.current.description, hidden: fRef.current.hidden }),
+    set: (next: TextState) => setF((s) => ({ ...s, description: next.text, hidden: next.hidden })),
+    userId: uid,
+    date: f.date,
+    entryType: f.entry_type,
+    tags: allTags,
+    autoTag: settings.autoTag !== 'off',
+    editId: mode === 'edit' ? id : undefined,
+    onTextSaved: (text) => {
+      if (id) forget(id)
+      setEditBase((b) => (b ? { ...b, form: { ...b.form, description: text } } : b))
+    },
+    onHidden: (body, after) => {
+      // Out of a typed title too, and drop auto-tags that only the hidden words brought in
+      const conceal = (t: string) => (body.trim().length >= 2 ? t.split(body).join('[hidden]') : t)
+      const still = new Set(
+        suggestTags(`${conceal(fRef.current.title)}\n${concealHidden(after.text, ' ')}`, allTags, []).map((x) => x.name.toLowerCase()),
+      )
+      const drop = autoAdded.filter((n) => !still.has(n.toLowerCase()))
+      setF((s) => ({ ...s, title: conceal(s.title), tags: s.tags.filter((n) => !drop.includes(n)) }))
+      if (drop.length) setAutoAdded((a) => a.filter((n) => !drop.includes(n)))
+    },
+  })
   const canSave = !!title && !!f.date && !saving
   const saveLabel = mode === 'new' ? 'Save dream' : 'Save changes'
 
@@ -165,14 +202,18 @@ export function DreamFormPage({ mode }: { mode: 'new' | 'edit' }) {
         entry_type: f.entry_type,
         favorite: f.favorite,
       }
+      const keys = hiddenKeys(fields.description)
       let saved: Dream | null
       if (mode === 'new') {
-        const res = await saveNewDream(uid, fields, f.tags)
+        const res = await saveNewDream(uid, fields, f.tags, pickParts(f.hidden, keys))
         saved = res.dream
         if (res.queued) showToast('No connection. Saved on this device; it uploads when you’re back online.')
       } else {
         const tags = await ensureTags(f.tags)
-        saved = await updateDream(id!, { ...fields, tagIds: tags.map((t) => t.id) })
+        // Parts whose marker is gone are deleted; untouched ones stay as saved
+        const hidden = keys.length || hasHidden(editBase?.form.description) ? { set: pickParts(f.hidden, keys), keep: keys } : undefined
+        saved = await updateDream(id!, { ...fields, tagIds: tags.map((t) => t.id) }, hidden)
+        forget(id!)
       }
       discarded.current = true
       if (mode === 'new') writeFormDraft(uid, null)
@@ -367,6 +408,12 @@ export function DreamFormPage({ mode }: { mode: 'new' | 'edit' }) {
             maxPx={360}
           />
           <div className="text-xs text-faint mt-1.5 text-right tabular-nums">{words} words</div>
+          <HiddenPartsPanel
+            text={f.description}
+            local={f.hidden}
+            saved={savedParts}
+            onChange={(next) => setF((s) => ({ ...s, description: next.text, hidden: next.hidden }))}
+          />
         </Field>
 
         {error && <div className="card text-sm text-danger">{error}</div>}
@@ -383,6 +430,7 @@ export function DreamFormPage({ mode }: { mode: 'new' | 'edit' }) {
         onDiscard={discard}
         confirmDiscard={mode === 'new' ? formDraftOpen(f) : editDirty}
         discardTitle={mode === 'edit' ? 'Discard changes?' : 'Discard this dream?'}
+        extra={tools.bar}
       />
     </form>
   )
@@ -401,6 +449,7 @@ function emptyForm(): FormState {
     entry_type: 'dream',
     favorite: false,
     tags: [],
+    hidden: {},
   }
 }
 
@@ -417,6 +466,7 @@ function formSnapshot(f: FormState): string {
     entry_type: f.entry_type,
     favorite: f.favorite,
     tags: f.tags,
+    hidden: f.hidden,
   })
 }
 
@@ -437,6 +487,7 @@ function dreamToForm(d: Dream): FormState {
     entry_type: d.entry_type,
     favorite: d.favorite,
     tags: d.tags.map((t) => t.name),
+    hidden: {},
   }
 }
 
@@ -456,5 +507,6 @@ function formFromDraft(draft: DreamFormDraft): FormState {
     entry_type: draft.entry_type === 'note' ? 'note' : 'dream',
     favorite: !!draft.favorite,
     tags: Array.isArray(draft.tags) ? draft.tags.filter((t): t is string => typeof t === 'string') : [],
+    hidden: readHidden(draft.hidden),
   }
 }

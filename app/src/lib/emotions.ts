@@ -1,5 +1,6 @@
 import { KEYWORD_RULES } from './autotag'
 import { excerpt } from './format'
+import { concealHidden } from './hidden'
 import type { Dream } from './types'
 
 /** Circumplex order for the Stats radar: high-arousal unpleasant → low → pleasant. */
@@ -46,9 +47,10 @@ export function proposeEmotionTags(dreams: Dream[]): EmotionProposal[] {
   for (const d of dreams) {
     if (d.entry_type !== 'dream') continue
     const have = new Set(d.tags.map((t) => t.name.toLowerCase()))
-    const emotions = detectEmotions(`${d.title}\n${d.description}`).filter((n) => !have.has(n))
+    const text = concealHidden(d.description)
+    const emotions = detectEmotions(`${d.title}\n${text}`).filter((n) => !have.has(n))
     if (!emotions.length) continue
-    out.push({ id: d.id, date: d.date, title: d.title || 'Untitled', excerpt: excerpt(d.description, 140), emotions })
+    out.push({ id: d.id, date: d.date, title: d.title || 'Untitled', excerpt: excerpt(text, 140), emotions })
   }
   return out.reverse()
 }

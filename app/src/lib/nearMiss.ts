@@ -1,3 +1,5 @@
+import { concealHidden } from './hidden'
+
 /**
  * Near-misses: moments in a non-lucid dream where something was off, or where you nearly asked the question.
  * These are what MILD rehearses ("next time that happens, I'll know I'm dreaming").
@@ -51,7 +53,8 @@ function clip(sentence: string): string {
 export function nearMissesIn(text: string, limit = 3): NearMiss[] {
   const found: (NearMiss & { weight: number; at: number })[] = []
   let at = 0
-  for (const m of text.matchAll(/[^.!?\n]+[.!?]*/g)) {
+  // A hidden part is never quoted back as a cue
+  for (const m of concealHidden(text, ' ').matchAll(/[^.!?\n]+[.!?]*/g)) {
     const sentence = m[0].trim()
     if (sentence.length < 8) continue
     const rule = RULES.find((r) => r.pattern.test(sentence))

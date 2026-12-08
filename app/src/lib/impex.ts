@@ -1,6 +1,7 @@
 import { parse, isValid } from 'date-fns'
 import type { EntryType, Lucidity } from './types'
 import type { ImportDraft } from './api'
+import type { HiddenParts } from './hidden'
 
 const LUCID: Lucidity[] = ['non-lucid', 'semi-lucid', 'lucid']
 
@@ -41,7 +42,16 @@ function draft(partial: Partial<ImportDraft> & { date: string }): ImportDraft {
     entry_type: partial.entry_type ?? 'dream',
     favorite: Boolean(partial.favorite),
     tagNames: partial.tagNames ?? [],
+    ...(partial.hidden && Object.keys(partial.hidden).length ? { hidden: partial.hidden } : {}),
   }
+}
+
+/** A backup made while hidden text was shown carries the parts beside the text's ⟦hidden N⟧ markers. */
+function asHidden(v: unknown): HiddenParts | undefined {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined
+  const out: HiddenParts = {}
+  for (const [k, body] of Object.entries(v)) if (/^\d+$/.test(k) && Number(k) > 0 && typeof body === 'string') out[k] = body
+  return out
 }
 
 function parseJson(text: string): ImportDraft[] {
@@ -70,6 +80,7 @@ function parseJson(text: string): ImportDraft[] {
       entry_type: asEntry(r.entry_type),
       favorite: r.favorite === true || r.favorite === 'true',
       tagNames: tags,
+      hidden: asHidden(r.hidden),
     }))
   }
   return out

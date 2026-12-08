@@ -5,6 +5,8 @@ import type { Dream } from '@/lib/types'
 import { excerptAround, fmtDate, lucidityClass, lucidityLabel, tagChipStyle } from '@/lib/format'
 import { Highlight } from '@/components/Highlight'
 import { groupNights } from '@/lib/nights'
+import { readableText } from '@/lib/hidden'
+import { useHiddenParts } from '@/lib/privacy'
 
 export interface CardSelection {
   picked: Set<string>
@@ -15,6 +17,8 @@ export function DreamCard({ dream, showPreview, onToggleFavorite, hideDate, sele
   const isNote = dream.entry_type === 'note'
   const picked = selection?.picked.has(dream.id) ?? false
   const showStar = !!onToggleFavorite && !selection
+  // "[hidden]" in the preview, unless hidden text is shown
+  const hiddenParts = useHiddenParts(showPreview ? dream.id : null, dream.description)
   // The star sits beside the link, not inside it: a button inside a link is invalid and trips up keyboards and screen readers
   return (
     <div className="relative group min-w-0 max-w-full">
@@ -54,7 +58,7 @@ export function DreamCard({ dream, showPreview, onToggleFavorite, hideDate, sele
           </div>
           {showPreview && dream.description && (
             <p className="text-sm text-muted mt-2 leading-relaxed line-clamp-3 break-words">
-              <Highlight text={excerptAround(dream.description, highlight, 300)} terms={highlight} />
+              <Highlight text={excerptAround(readableText(dream.description, hiddenParts), highlight, 300)} terms={highlight} />
             </p>
           )}
         </div>

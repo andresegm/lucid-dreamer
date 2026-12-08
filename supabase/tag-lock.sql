@@ -4,11 +4,12 @@ alter table public.tags add column if not exists locked boolean not null default
 
 -- The app reads dreams only through this view, so a locked dream can't be listed, searched, filtered, or opened.
 -- search_text and tag_ids let search match parts of words and tag names, and let tag filters run in the database.
+-- Search skips hidden-text markers (⟦hidden 1⟧, see hidden-text.sql).
 create or replace view public.visible_dreams
   with (security_invoker = true) as
   select d.*,
     lower(
-      coalesce(d.title, '') || ' ' || coalesce(d.description, '') || ' ' || coalesce((
+      coalesce(d.title, '') || ' ' || regexp_replace(coalesce(d.description, ''), '⟦hidden [0-9]+⟧', ' ', 'g') || ' ' || coalesce((
         select string_agg(t.name, ' ')
         from public.dream_tags dt
         join public.tags t on t.id = dt.tag_id

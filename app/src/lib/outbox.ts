@@ -1,11 +1,14 @@
 import { createDream, ensureTags } from './api'
 import type { Dream, DreamInput } from './types'
+import type { HiddenParts } from './hidden'
 
 /** A new entry written without a connection. It keeps its id so a retry can never save it twice. */
 export interface QueuedDream {
   id: string
   input: Omit<DreamInput, 'tagIds'>
   tagNames: string[]
+  /** Parts of the text hidden before it was saved. */
+  hidden?: HiddenParts
   queuedAt: number
 }
 
@@ -46,27 +49,37 @@ export function isOfflineError(e: unknown): boolean {
 
 async function upload(q: QueuedDream): Promise<Dream | null> {
   const tags = await ensureTags(q.tagNames)
-  return createDream({ ...q.input, tagIds: tags.map((t) => t.id) }, 'app', q.id)
+  return createDream({ ...q.input, tagIds: tags.map((t) => t.id) }, 'app', q.id, q.hidden ? { hidden: q.hidden } : undefined)
 }
 
 /**
  * Save a new entry, or keep it on this device when there is no connection.
- * `queued` means it is safe locally and will upload by itself later.
+ * `queued` means it is safe locally and will upload by itself later. `id` is the entry's id either way.
  */
 export async function saveNewDream(
   userId: string,
   input: Omit<DreamInput, 'tagIds'>,
   tagNames: string[],
-): Promise<{ dream: Dream | null; queued: boolean }> {
+  hidden?: HiddenParts,
+): Promise<{ dream: Dream | null; queued: boolean; id: string }> {
   const item: QueuedDream = { id: crypto.randomUUID(), input, tagNames, queuedAt: Date.now() }
+  if (hidden && Object.keys(hidden).length) item.hidden = hidden
   try {
-    return { dream: await upload(item), queued: false }
+    return { dream: await upload(item), queued: false, id: item.id }
   } catch (e) {
     if (!isOfflineError(e)) throw e
     // If the device can't store it either, the caller must see an error and keep the draft
     writeOutbox(userId, [...readOutbox(userId), item])
-    return { dream: null, queued: true }
+    return { dream: null, queued: true, id: item.id }
   }
+}
+
+/** Take back an entry that hasn't uploaded yet. False when it already has. */
+export function unqueue(userId: string, id: string): boolean {
+  const list = readOutbox(userId)
+  if (!list.some((q) => q.id === id)) return false
+  writeOutbox(userId, list.filter((q) => q.id !== id))
+  return true
 }
 
 const flushing = new Set<string>()

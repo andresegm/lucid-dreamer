@@ -10,6 +10,7 @@ import { saveMildSession, sessionDate } from '@/lib/practice'
 import { fmtDate, titleFromDump } from '@/lib/format'
 import { useDreamDate } from '@/lib/sleepTracker'
 import { EMPTY_FILTERS } from '@/lib/types'
+import { concealHidden } from '@/lib/hidden'
 import { Spinner } from '@/components/ui'
 
 type Step = 'wake' | 'write' | 'recall' | 'cue' | 'rehearse' | 'done'
@@ -153,7 +154,7 @@ export function NightPage() {
             <Screen title="Go back into this one" body="Read it slowly. See the place, who was there, how it felt.">
               <div className="night-dream">
                 <div className="text-xs text-faint mb-2">{fmtDate(dream.date, 'EEE, MMM d')} · {dream.title || 'Untitled'}</div>
-                <p className="whitespace-pre-wrap break-words leading-relaxed">{dream.description || dream.title}</p>
+                <p className="whitespace-pre-wrap break-words leading-relaxed">{concealHidden(dream.description) || dream.title}</p>
               </div>
               <button type="button" className="btn btn-primary w-full" onClick={() => setStep('cue')}>I’m there</button>
               {dreams.length > 1 && (
