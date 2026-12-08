@@ -6,7 +6,6 @@ import { useAuth } from '@/lib/auth'
 import { fetchAllFull, fetchAllHiddenParts, importEntries } from '@/lib/api'
 import { hasHidden, readableText } from '@/lib/hidden'
 import { usePrivacy } from '@/lib/privacy'
-import { HiddenToggle } from '@/components/HiddenText'
 import { parseImport } from '@/lib/impex'
 import type { SortOrder } from '@/lib/types'
 import { Field, PageHeader, Segmented, Spinner, Switch } from '@/components/ui'
@@ -20,7 +19,7 @@ import { fmtDate } from '@/lib/format'
 export function SettingsPage() {
   const { settings, update, reset } = useSettings()
   const { signOut, email } = useAuth()
-  const { shown: hiddenShown } = usePrivacy()
+  const { shown: hiddenShown, always: hiddenAlways, setAlways: setHiddenAlways } = usePrivacy()
   const [exporting, setExporting] = useState<null | 'json' | 'txt' | 'csv'>(null)
   const [importing, setImporting] = useState(false)
   const [importNote, setImportNote] = useState<string | null>(null)
@@ -227,8 +226,13 @@ export function SettingsPage() {
         <Field label="Locked tags" hint="A locked tag disappears from Tags and Stats, and every dream that carries it is hidden from the list, search, filters, Home, and export. Unlock it here to bring them back. A passcode keeps someone holding your unlocked phone from doing that." className="mt-5">
           <LockedTags />
         </Field>
-        <Field label="Hidden text" hint="Select part of a dream while writing or editing it and tap Hide. That part is then simply not there: the dream reads as if it was never written, in the dream itself, the list, copies, export, search, tags and the dream-sign scan. Show it in every dream at once here with your passcode, or by holding a dream’s date for a moment. One tap hides it again, and so does reloading the app." className="mt-5">
-          <HiddenToggle />
+        <Field label="Hidden text" hint="Select part of a dream while writing or editing it and tap Hide. That part is then simply not there: the dream reads as if it was never written, in the dream itself, the list, copies, export, search, tags and the dream-sign scan." className="mt-5">
+          <Switch checked={hiddenAlways} onChange={setHiddenAlways} label="Show hidden text in every dream" />
+          <p className="text-xs text-faint mt-2">
+            {hiddenAlways
+              ? 'On: every dream shows its hidden text, on each device you use, until you turn this off. The passcode is asked either way.'
+              : 'Turning this on or off asks for your passcode. For a quick look instead, hold a dream’s date for a moment: that shows hidden text until you tap the eye button or reload the app.'}
+          </p>
         </Field>
       </section>
 

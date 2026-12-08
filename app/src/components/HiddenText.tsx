@@ -17,9 +17,13 @@ export function HiddenText({ text, parts }: { text: string; parts: HiddenParts }
   )
 }
 
-/** One tap each way: show every hidden part (passcode first), or hide them all again. */
+/**
+ * One tap each way: show every hidden part (passcode first), or hide them all again. Not there while
+ * Settings' master switch is on: that switch is what hides them then.
+ */
 export function HiddenToggle({ className, compact }: { className?: string; compact?: boolean }) {
-  const { shown, show, hide } = usePrivacy()
+  const { shown, always, show, hide } = usePrivacy()
+  if (always) return null
   const label = shown ? 'Hide hidden text' : 'Show hidden text'
   return (
     <button

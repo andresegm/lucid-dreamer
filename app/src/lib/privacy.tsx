@@ -7,11 +7,15 @@ import { onDreamsChanged, showToast } from './toast'
 import { Modal } from '@/components/ui'
 import { PasscodeForm } from '@/components/Passcode'
 
-type Prompt = { kind: 'show' } | { kind: 'first-hide'; then: () => void }
+type Prompt = { kind: 'show' } | { kind: 'first-hide'; then: () => void } | { kind: 'master'; on: boolean }
 
 interface PrivacyCtx {
-  /** Hidden text is shown, in every dream, until hidden again (or the app reloads, or you sign out). */
+  /** Hidden text is shown, in every dream: by the master switch, or until hidden again (or the app reloads, or you sign out). */
   shown: boolean
+  /** The master switch in Settings is on: shown everywhere, across reloads, until it is turned off. */
+  always: boolean
+  /** Flip the master switch, after the passcode. */
+  setAlways: (on: boolean) => void
   /** One tap: asks for the passcode, then shows every hidden part. */
   show: () => void
   /** One tap: hides them all again. */
@@ -29,9 +33,11 @@ const Ctx = createContext<PrivacyCtx | null>(null)
 
 export function PrivacyProvider({ children }: { children: ReactNode }) {
   const { session } = useAuth()
-  const { settings } = useSettings()
+  const { settings, update } = useSettings()
   const hasPin = !!settings.tagPinHash && !!settings.tagPinSalt
-  const [shown, setShown] = useState(false)
+  const always = settings.hiddenTextVisible
+  const [shownNow, setShown] = useState(false)
+  const shown = always || shownNow
   const [prompt, setPrompt] = useState<Prompt | null>(null)
   const [parts, setParts] = useState<ReadonlyMap<string, HiddenParts>>(new Map())
   const queued = useRef(new Set<string>())
@@ -56,6 +62,8 @@ export function PrivacyProvider({ children }: { children: ReactNode }) {
   useEffect(() => { hide() }, [uid, hide])
   // Text may have moved between dreams (split, undo, an offline save uploading)
   useEffect(() => onDreamsChanged(clear), [clear])
+  // Loaded parts don't outlive the master switch being turned off
+  useEffect(() => { if (!shown) clear() }, [shown, clear])
 
   const flush = useCallback(() => {
     timer.current = null
@@ -97,6 +105,7 @@ export function PrivacyProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const show = useCallback(() => setPrompt({ kind: 'show' }), [])
+  const setAlways = useCallback((on: boolean) => setPrompt({ kind: 'master', on }), [])
 
   const withPasscode = useCallback((then: () => void) => {
     if (hasPin) then()
@@ -107,12 +116,15 @@ export function PrivacyProvider({ children }: { children: ReactNode }) {
     const p = prompt
     setPrompt(null)
     if (p?.kind === 'show') setShown(true)
-    else p?.then()
+    else if (p?.kind === 'master') {
+      update({ hiddenTextVisible: p.on })
+      if (!p.on) setShown(false)
+    } else p?.then()
   }
 
   const value = useMemo<PrivacyCtx>(
-    () => ({ shown, show, hide, withPasscode, parts, load, forget }),
-    [shown, show, hide, withPasscode, parts, load, forget],
+    () => ({ shown, always, setAlways, show, hide, withPasscode, parts, load, forget }),
+    [shown, always, setAlways, show, hide, withPasscode, parts, load, forget],
   )
 
   return (
@@ -121,10 +133,14 @@ export function PrivacyProvider({ children }: { children: ReactNode }) {
       {prompt && (
         <Modal onClose={() => setPrompt(null)}>
           <PasscodeForm
-            mode={prompt.kind === 'show' ? 'enter' : 'set'}
+            mode={prompt.kind === 'first-hide' ? 'set' : 'enter'}
             // Says nothing about hidden text to someone who held a date by chance
-            title={prompt.kind === 'show' ? (hasPin ? 'Enter your passcode' : 'Choose a passcode') : 'Choose a passcode first'}
-            hint={prompt.kind === 'show' ? undefined : 'Hidden text only shows again with this passcode.'}
+            title={prompt.kind === 'first-hide' ? 'Choose a passcode first' : hasPin ? 'Enter your passcode' : 'Choose a passcode'}
+            hint={prompt.kind === 'first-hide'
+              ? 'Hidden text only shows again with this passcode.'
+              : prompt.kind === 'master'
+                ? (prompt.on ? 'Hidden text will show in every dream, on every device you use, until you turn this off.' : 'Hidden text will be hidden again in every dream.')
+                : undefined}
             onDone={done}
             onCancel={() => setPrompt(null)}
           />

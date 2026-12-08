@@ -46,6 +46,8 @@ export interface Settings {
   sleepTracking: SleepTracking | null
   /** The last tracked night, so that morning's sleep log can take its bed and wake times. */
   lastSleep: TrackedSleep | null
+  /** Settings' master switch: hidden text shows in every dream until it is turned off (passcode both ways). */
+  hiddenTextVisible: boolean
 }
 
 export interface StatsPrefs {
@@ -96,6 +98,7 @@ export const DEFAULT_SETTINGS: Settings = {
   randomTagMode: 'any',
   sleepTracking: null,
   lastSleep: null,
+  hiddenTextVisible: false,
 }
 
 export const DEFAULT_STATS_PREFS: StatsPrefs = {
@@ -123,6 +126,7 @@ function mergeSettings(raw: unknown): Settings {
   if (!Array.isArray(merged.checklistHidden)) merged.checklistHidden = []
   if (!Array.isArray(merged.randomTags)) merged.randomTags = []
   if (merged.randomTagMode !== 'any' && merged.randomTagMode !== 'all') merged.randomTagMode = 'any'
+  merged.hiddenTextVisible = merged.hiddenTextVisible === true
   const tracking = merged.sleepTracking as Partial<SleepTracking> | null
   if (!isRecord(tracking) || !isTime(tracking.start) || !isDay(tracking.day)) merged.sleepTracking = null
   const last = merged.lastSleep as Partial<TrackedSleep> | null
@@ -268,11 +272,15 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  // Privacy switches save at once: a "turn it off" lost to a quickly closed app would come back on
+  const savedPrivacy = useRef(settings.hiddenTextVisible)
   useEffect(() => {
     if (!ready.current || !userId.current) return
+    const urgent = savedPrivacy.current !== settings.hiddenTextVisible
     const t = window.setTimeout(() => {
+      savedPrivacy.current = settings.hiddenTextVisible
       void saveProfile({ settings, stats: statsPrefs }).catch(() => {})
-    }, 400)
+    }, urgent ? 0 : 400)
     return () => window.clearTimeout(t)
   }, [settings, statsPrefs])
 
