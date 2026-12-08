@@ -1,4 +1,5 @@
 import type { Lucidity } from './types'
+import { concealHidden } from './hidden'
 
 const LEGACY_DRAFT: Record<'capture' | 'new', string> = {
   capture: 'ldj.draft.capture',
@@ -201,8 +202,9 @@ function formPayload(form: DreamFormDraft): string {
   })
 }
 
+/** First line, short. Hidden parts are left out: the draft bubble shows on Home. */
 function clip(text: string): string {
-  const line = text.split('\n').map((l) => l.trim()).find(Boolean) ?? ''
+  const line = concealHidden(text).split('\n').map((l) => l.trim()).find(Boolean) ?? ''
   if (line.length <= 72) return line
   return `${line.slice(0, 72).trimEnd()}…`
 }

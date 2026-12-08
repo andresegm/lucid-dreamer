@@ -6,12 +6,14 @@ import { fmtDate, titleFromDump } from '@/lib/format'
 import {
   concealHidden,
   cutRange,
+  dropPart,
   hiddenKeys,
   hideRange,
   nextPart,
   omitParts,
   pickParts,
   selectionSpan,
+  toStored,
   unhidePart,
   type HiddenParts,
 } from '@/lib/hidden'
@@ -23,7 +25,10 @@ import { GrowingTextarea } from '@/components/GrowingTextarea'
 import { HiddenToggle } from '@/components/HiddenText'
 import { Spinner } from '@/components/ui'
 
-/** What the tools read and write: the dream's text and the parts hidden from it that this screen knows. */
+/**
+ * What the tools read and write: the text as it is in the textarea (markers invisible unless hidden
+ * text is shown) and the parts hidden from it that this screen knows.
+ */
 export interface TextState {
   text: string
   hidden: HiddenParts
@@ -66,7 +71,7 @@ const errText = (e: unknown) => (e instanceof Error ? e.message : String((e as {
 
 const SPAN_PROBLEM = {
   'empty': 'Select some text first.',
-  'cuts-marker': 'The selection cuts through a hidden part. Select all of it or none of it.',
+  'cuts-marker': 'Select a little more or a little less.',
 } as const
 
 /**
@@ -108,7 +113,7 @@ export function useSelectionTools({
   onHidden?: (body: string, after: TextState) => void
 }) {
   const selection = useTextareaSelection(textarea, ready)
-  const { withPasscode } = usePrivacy()
+  const { withPasscode, shown } = usePrivacy()
   const [busy, setBusy] = useState(false)
   const latest = useRef({ get, set })
   latest.current = { get, set }
@@ -142,12 +147,12 @@ export function useSelectionTools({
     const piece = span.text
     const moved = pickParts(before.hidden, span.parts)
     const tagNames = autoTag
-      ? suggestTags(concealHidden(piece, ' '), tags.filter((t) => !t.locked), []).filter((s) => s.exists).map((s) => s.name)
+      ? suggestTags(concealHidden(piece), tags.filter((t) => !t.locked), []).filter((s) => s.exists).map((s) => s.name)
       : []
     const input = {
       date,
       title: titleFromDump(concealHidden(piece)),
-      description: piece,
+      description: toStored(piece),
       lucidity: 'non-lucid' as const,
       induction_method: null,
       induction_notes: null,
@@ -166,10 +171,10 @@ export function useSelectionTools({
         await setHiddenParts(newId, moved)
         // This dream's text is saved now, so its unsaved hidden parts have to be saved too
         await setHiddenParts(editId, pickParts(before.hidden, hiddenKeys(rest)))
-        await updateDreamText(editId, rest.trim())
+        await updateDreamText(editId, toStored(rest).trim())
         takeBack = async () => {
           await moveHiddenParts(newId, editId, span.parts)
-          await updateDreamText(editId, before.text.trim())
+          await updateDreamText(editId, toStored(before.text).trim())
           await deleteDream(newId)
         }
       } else {
@@ -180,7 +185,7 @@ export function useSelectionTools({
       }
       const after: TextState = { text: rest, hidden: omitParts(before.hidden, span.parts) }
       latest.current.set(after)
-      onTextSaved?.(rest)
+      onTextSaved?.(toStored(rest))
       placeCaret(span.start)
       announceDreamsChanged()
       offerUndo(`Saved as a new dream for ${fmtDate(date, 'MMM d')}.`, async () => {
@@ -189,7 +194,7 @@ export function useSelectionTools({
         try {
           await takeBack()
           latest.current.set(before)
-          onTextSaved?.(before.text)
+          onTextSaved?.(toStored(before.text))
           announceDreamsChanged()
         } catch (e) {
           showToast(`Couldn’t undo: ${errText(e)}`)
@@ -206,7 +211,7 @@ export function useSelectionTools({
     if (!selection || busy) return
     const span = selectionSpan(latest.current.get().text, selection.start, selection.end)
     if (!span.ok) return void showToast(SPAN_PROBLEM[span.reason])
-    if (span.parts.length) return void showToast('Part of that is already hidden. Select text around it.')
+    if (span.parts.length) return void showToast('Select a little less: part of that is already hidden.')
     setBusy(true)
     let ready = false
     try {
@@ -223,12 +228,13 @@ export function useSelectionTools({
       // The passcode prompt may have taken a while; the text must still be what was selected
       if (cur.text.slice(span.start, span.end) !== span.text) return void showToast('The text changed. Select it again.')
       const part = nextPart(cur.text, cur.hidden)
-      const h = hideRange(cur.text, span.start, span.end, part)
+      // Invisible in the textarea unless hidden text is shown
+      const h = hideRange(cur.text, span.start, span.end, part, !shown)
       const after: TextState = { text: h.text, hidden: { ...cur.hidden, [part]: h.body } }
       latest.current.set(after)
       onHidden?.(h.body, after)
       placeCaret(h.caret)
-      offerUndo('Hidden. It shows again only with your passcode.', () => {
+      offerUndo('Hidden. Only your passcode shows it again.', () => {
         undoToast.current = null
         const now = latest.current.get()
         if (now.text !== after.text) return void showToast('Can’t undo: the text changed since.')
@@ -255,8 +261,8 @@ export function useSelectionTools({
 }
 
 /**
- * The parts hidden from this dream. While hidden text is shown they can be read, changed, put back
- * into the text, or deleted; otherwise only their number shows.
+ * The parts hidden from this dream, while hidden text is shown: read, change, put back into the
+ * text, or delete them. While it isn't shown there is nothing here, so nothing hints at them.
  */
 export function HiddenPartsPanel({
   text,
@@ -273,7 +279,7 @@ export function HiddenPartsPanel({
 }) {
   const { shown } = usePrivacy()
   const keys = hiddenKeys(text)
-  if (!keys.length) return null
+  if (!shown || !keys.length) return null
   const bodyOf = (k: number): string | undefined => local[k] ?? saved?.[k]
 
   return (
@@ -283,39 +289,30 @@ export function HiddenPartsPanel({
         <span className="text-sm font-medium flex-1">{keys.length === 1 ? '1 hidden part' : `${keys.length} hidden parts`}</span>
         <HiddenToggle />
       </div>
-      {shown ? (
-        keys.map((k) => {
-          const body = bodyOf(k)
-          return (
-            <div key={k} className="grid gap-1.5">
-              <div className="flex items-center gap-2 text-xs text-muted">
-                <span className="flex-1">⟦hidden {k}⟧</span>
-                {body != null && (
-                  <button type="button" className="btn btn-ghost text-xs" onClick={() => onChange({ text: unhidePart(text, k, body), hidden: omitParts(local, [k]) })}>
-                    <Undo2 size={13} /> Put back
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="btn btn-ghost text-xs text-danger"
-                  onClick={() => onChange({ text: text.split(`⟦hidden ${k}⟧`).join(''), hidden: omitParts(local, [k]) })}
-                >
-                  <Trash2 size={13} /> Delete
+      {keys.map((k) => {
+        const body = bodyOf(k)
+        return (
+          <div key={k} className="grid gap-1.5">
+            <div className="flex items-center gap-2 text-xs text-muted">
+              <span className="flex-1">⟦hidden {k}⟧</span>
+              {body != null && (
+                <button type="button" className="btn btn-ghost text-xs" onClick={() => onChange({ text: unhidePart(text, k, body), hidden: omitParts(local, [k]) })}>
+                  <Undo2 size={13} /> Put back
                 </button>
-              </div>
-              {body != null ? (
-                <GrowingTextarea value={body} onChange={(v) => onChange({ text, hidden: { ...local, [k]: v } })} minPx={56} maxPx={200} />
-              ) : (
-                <p className="text-xs text-faint">{saved ? 'This part is missing.' : 'Loading…'}</p>
               )}
+              <button type="button" className="btn btn-ghost text-xs text-danger" onClick={() => onChange({ text: dropPart(text, k), hidden: omitParts(local, [k]) })}>
+                <Trash2 size={13} /> Delete
+              </button>
             </div>
-          )
-        })
-      ) : (
-        <p className="text-xs text-faint">
-          Each one shows in the text as ⟦hidden 1⟧, ⟦hidden 2⟧… Show hidden text to read or change them. Deleting a marker deletes its part when you save.
-        </p>
-      )}
+            {body != null ? (
+              <GrowingTextarea value={body} onChange={(v) => onChange({ text, hidden: { ...local, [k]: v } })} minPx={56} maxPx={200} />
+            ) : (
+              <p className="text-xs text-faint">{saved ? 'This part is missing.' : 'Loading…'}</p>
+            )}
+          </div>
+        )
+      })}
+      <p className="text-xs text-faint">While hidden text isn’t shown, these parts are left out of the dream everywhere, and their markers are invisible here too.</p>
     </div>
   )
 }

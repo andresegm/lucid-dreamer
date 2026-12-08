@@ -1,22 +1,17 @@
-import { Eye, EyeOff, Lock } from 'lucide-react'
+import { useRef } from 'react'
+import { Eye, EyeOff } from 'lucide-react'
 import clsx from 'clsx'
 import { hiddenSegments, type HiddenParts } from '@/lib/hidden'
 import { usePrivacy } from '@/lib/privacy'
 
-/** Dream text with each hidden part as a chip, or, while shown, as its text on a faint wash. */
-export function HiddenText({ text, parts }: { text: string; parts: HiddenParts | null }) {
-  const { show } = usePrivacy()
+/** Dream text while hidden text is shown: each part on a faint wash so you can see what a reader won't. */
+export function HiddenText({ text, parts }: { text: string; parts: HiddenParts }) {
   return (
     <>
       {hiddenSegments(text).map((s, i) => {
         if (s.part == null) return <span key={i}>{s.text}</span>
-        const body = parts?.[s.part]
-        if (body != null) return <span key={i} className="hidden-part-shown">{body}</span>
-        return (
-          <button key={i} type="button" className="hidden-part" onClick={parts ? undefined : show} title={parts ? 'This hidden part is missing' : 'Show hidden text'}>
-            <Lock size={10} aria-hidden /> {parts ? 'missing' : 'hidden'}
-          </button>
-        )
+        const body = parts[s.part]
+        return body == null ? null : <span key={i} className="hidden-part-shown">{body}</span>
       })}
     </>
   )
@@ -39,4 +34,30 @@ export function HiddenToggle({ className, compact }: { className?: string; compa
       {!compact && (shown ? 'Hide' : 'Show hidden')}
     </button>
   )
+}
+
+const HOLD_MS = 700
+
+/**
+ * The unmarked way to show hidden text: press and hold. Spread on an element (a dream's date, a
+ * page heading), it asks for the passcode after a long press; nothing on screen points to it.
+ */
+export function useHoldToShow() {
+  const { shown, show } = usePrivacy()
+  const timer = useRef<number | null>(null)
+  const cancel = () => {
+    if (timer.current != null) window.clearTimeout(timer.current)
+    timer.current = null
+  }
+  return {
+    onPointerDown: () => {
+      cancel()
+      if (!shown) timer.current = window.setTimeout(() => { timer.current = null; show() }, HOLD_MS)
+    },
+    onPointerUp: cancel,
+    onPointerLeave: cancel,
+    onPointerCancel: cancel,
+    onContextMenu: (e: { preventDefault: () => void }) => e.preventDefault(),
+    style: { WebkitTouchCallout: 'none', WebkitUserSelect: 'none', userSelect: 'none' } as const,
+  }
 }

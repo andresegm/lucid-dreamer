@@ -165,9 +165,9 @@ Deno.serve(async (req) => {
   return await work
 
   async function analyze(): Promise<Response> {
-    // Hidden parts never leave the database; only their markers are in the text. Those become […].
+    // Hidden parts never leave the database; only their markers are in the text, and those are dropped.
     const journal = dreams
-      .map((d, i) => `[${i + 1}] ${d.date} — ${(d.title ?? '').trim() || 'Untitled'}\n${(d.description ?? '').replace(/⟦hidden \d+⟧/g, '[…]').trim().slice(0, MAX_CHARS)}`)
+      .map((d, i) => `[${i + 1}] ${d.date} — ${(d.title ?? '').trim() || 'Untitled'}\n${(d.description ?? '').replace(/\s*⟦hidden \d+⟧/g, '').trim().slice(0, MAX_CHARS)}`)
       .join('\n\n')
 
     let raw: RawSign[]

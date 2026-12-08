@@ -51,7 +51,7 @@ export function SettingsPage() {
     setExporting(kind)
     try {
       const all = await fetchAllFull()
-      // Hidden text goes into a backup only while it is shown; otherwise each part is "[hidden]"
+      // Hidden text goes into a backup only while it is shown; otherwise it is left out without a trace
       const hidden = hiddenShown && all.some((d) => hasHidden(d.description)) ? await fetchAllHiddenParts() : null
       const dreams = all.map((d) => ({ ...d, description: kind === 'json' && hidden ? d.description : readableText(d.description, hidden?.get(d.id) ?? (hidden ? {} : null)) }))
       const ext = kind
@@ -227,7 +227,7 @@ export function SettingsPage() {
         <Field label="Locked tags" hint="A locked tag disappears from Tags and Stats, and every dream that carries it is hidden from the list, search, filters, Home, and export. Unlock it here to bring them back. A passcode keeps someone holding your unlocked phone from doing that." className="mt-5">
           <LockedTags />
         </Field>
-        <Field label="Hidden text" hint="Select part of a dream while writing or editing it and tap Hide. The rest of the dream stays readable; that part shows as a chip in the dream, the list, copies and export, and is left out of search, tags and the dream-sign scan. Show it in every dream at once with the passcode, and hide it again with one tap. It hides again when the app reloads." className="mt-5">
+        <Field label="Hidden text" hint="Select part of a dream while writing or editing it and tap Hide. That part is then simply not there: the dream reads as if it was never written, in the dream itself, the list, copies, export, search, tags and the dream-sign scan. Show it in every dream at once here with your passcode, or by holding a dream’s date for a moment. One tap hides it again, and so does reloading the app." className="mt-5">
           <HiddenToggle />
         </Field>
       </section>

@@ -138,7 +138,7 @@ export function recurringWords(
   const tagNames = new Set(tags.map((t) => t.name.toLowerCase()))
   const seenIn = new Map<string, { dreams: number; capital: number; total: number }>()
   for (const t of texts) {
-    const text = `${t.title}. ${concealHidden(t.description, ' ')}`
+    const text = `${t.title}. ${concealHidden(t.description)}`
     const inThis = new Set<string>()
     for (const m of text.matchAll(/[\p{L}][\p{L}'’]{3,}/gu)) {
       const raw = m[0]

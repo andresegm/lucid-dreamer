@@ -20,7 +20,7 @@ React + Vite + Tailwind in `app/`. Supabase for Postgres, Auth, and an optional 
 - **Stats** — Recall, Lucid (with an AI scan of your last 10–50 dreams for dream signs, once a day), Patterns (emotion radar, top tags, pairs)
 - **Learn** — lucid dreaming basics, sleep stages, recall, journaling, induction methods
 - **Tags** — rename, merge, color, tag every entry containing a word or phrase, and recurring words that aren’t tags yet
-- **Hidden text** — any number of parts of a dream can be hidden. The rest stays readable; each part shows as a chip in the dream, list previews, copies and export, and is left out of search, auto-tag and the dream-sign scan. One tap plus the passcode shows the hidden parts of every dream; one tap hides them again (as does a reload)
+- **Hidden text** — any number of parts of a dream can be hidden. A hidden part is simply left out, and the text closes over the gap, so nothing in the dream, list previews, copies, export, search, auto-tag, the editor or the dream-sign scan shows that anything is missing. Settings → Privacy (or holding a dream’s date) plus the passcode shows the hidden parts of every dream; one tap hides them again (as does a reload)
 - **Settings** — appearance (synced to your profile), auto-tag, auto-lock, locked tags and hidden text with one privacy passcode, calendar reminders (morning, bedtime, optional reality-check nudges and a WBTB alert), emotion-scan beta, export and import
 
 ## Run locally
@@ -66,7 +66,7 @@ RLS on every table; each row is limited to `auth.uid()`.
 - `tags` / `dream_tags` — names unique per user; a `locked` tag hides itself and its dreams
 - `visible_dreams` — dreams minus any with a locked tag, plus `search_text` and `tag_ids` for search and tag filters; the app reads dreams only through this view
 - `profiles` — settings and Stats filters
-- `dream_hidden` — hidden parts of a dream (dream, part number, text). The dream's text keeps a `⟦hidden N⟧` marker where each part was; the app reads this table only while hidden text is shown, to save, or to undo a delete. Until `hidden-text.sql` is run, Hide explains that it needs it and changes nothing
+- `dream_hidden` — hidden parts of a dream (dream, part number, text). The dream's text keeps a `⟦hidden N⟧` marker where each part was (an invisible character in the editor while hidden text isn't shown); the app reads this table only while hidden text is shown, to save, or to undo a delete. Until `hidden-text.sql` is run, Hide explains that it needs it and changes nothing
 - `practice_days` — one row per day: reality checks counted, and the night session done for that morning (cue, dream used). Until `practice.sql` is run, these stay on the device and upload once the table exists
 - `voice_daily` — recordings used today (UTC), incremented only by `claim_voice_use()`
 - `dream_sign_scans` — the day of the last dream-sign scan and its result, written only by the `dream-signs` function

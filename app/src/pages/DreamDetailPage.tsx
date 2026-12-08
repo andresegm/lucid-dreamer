@@ -9,9 +9,9 @@ import type { Dream, Tag } from '@/lib/types'
 import { INDUCTION_DESCRIPTIONS, type InductionMethod } from '@/lib/types'
 import { excerpt, fmtDate, lucidityClass, lucidityLabel, tagChipStyle, wordCount } from '@/lib/format'
 import { EmptyState, ErrorBox, Modal, Skeleton } from '@/components/ui'
-import { concealHidden, hasHidden, readableText, type HiddenParts } from '@/lib/hidden'
-import { useHiddenParts } from '@/lib/privacy'
-import { HiddenText, HiddenToggle } from '@/components/HiddenText'
+import { concealHidden, readableText, type HiddenParts } from '@/lib/hidden'
+import { useHiddenParts, usePrivacy } from '@/lib/privacy'
+import { HiddenText, HiddenToggle, useHoldToShow } from '@/components/HiddenText'
 
 /** Hidden parts are copied only while they are shown. */
 function dreamShareText(dream: Dream, parts: HiddenParts | null): string {
@@ -59,6 +59,9 @@ export function DreamDetailPage() {
   const [confirm, setConfirm] = useState(false)
   const [copied, setCopied] = useState(false)
   const hiddenParts = useHiddenParts(dream?.id, dream?.description)
+  const { shown: hiddenShown } = usePrivacy()
+  // Holding the date shows hidden text; the same on every dream, so it says nothing about this one
+  const hold = useHoldToShow()
 
   useEffect(() => {
     if (!id) return
@@ -137,7 +140,8 @@ export function DreamDetailPage() {
     )
 
   const isNote = dream.entry_type === 'note'
-  const paragraphs = dream.description.split(/\n{2,}/).filter((p) => p.trim())
+  // Hidden parts are simply not there unless shown
+  const paragraphs = (hiddenParts ? dream.description : concealHidden(dream.description)).split(/\n{2,}/).filter((p) => p.trim())
 
   return (
     <div className="max-w-3xl min-w-0 fade-in">
@@ -146,7 +150,7 @@ export function DreamDetailPage() {
           <ArrowLeft size={16} /> Back
         </button>
         <div className="flex items-center gap-1 shrink-0">
-          {hasHidden(dream.description) && <HiddenToggle compact />}
+          {hiddenShown && <HiddenToggle compact />}
           <button className={clsx('btn btn-icon', dream.favorite && 'text-lucid')} onClick={toggleFav} aria-label="Toggle favorite">
             <Star size={18} className={dream.favorite ? 'fill-current' : ''} />
           </button>
@@ -168,7 +172,7 @@ export function DreamDetailPage() {
         </div>
       </div>
 
-      <div className="text-sm text-muted">{fmtDate(dream.date, 'EEEE, MMMM d, yyyy')}</div>
+      <div className="text-sm text-muted w-fit" {...hold}>{fmtDate(dream.date, 'EEEE, MMMM d, yyyy')}</div>
       <h1 className="text-3xl font-semibold tracking-tight mt-1 leading-tight break-words">{dream.title || 'Untitled'}</h1>
 
       <div className="flex flex-wrap items-center gap-1.5 mt-3 min-w-0">
@@ -203,7 +207,7 @@ export function DreamDetailPage() {
       )}
 
       <article className="card mt-5 prose-dream min-w-0 max-w-full overflow-hidden" style={{ padding: 'calc(var(--card-pad) * 1.4)' }}>
-        {paragraphs.length ? paragraphs.map((p, i) => <p key={i}><HiddenText text={p} parts={hiddenParts} /></p>) : <p className="text-faint italic">No description.</p>}
+        {paragraphs.length ? paragraphs.map((p, i) => <p key={i}>{hiddenParts ? <HiddenText text={p} parts={hiddenParts} /> : p}</p>) : <p className="text-faint italic">No description.</p>}
       </article>
 
       {captured && (

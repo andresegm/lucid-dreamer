@@ -54,7 +54,7 @@ export function nearMissesIn(text: string, limit = 3): NearMiss[] {
   const found: (NearMiss & { weight: number; at: number })[] = []
   let at = 0
   // A hidden part is never quoted back as a cue
-  for (const m of concealHidden(text, ' ').matchAll(/[^.!?\n]+[.!?]*/g)) {
+  for (const m of concealHidden(text).matchAll(/[^.!?\n]+[.!?]*/g)) {
     const sentence = m[0].trim()
     if (sentence.length < 8) continue
     const rule = RULES.find((r) => r.pattern.test(sentence))

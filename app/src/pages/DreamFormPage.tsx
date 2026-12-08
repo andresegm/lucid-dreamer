@@ -12,9 +12,10 @@ import { suggestTags, type Suggestion } from '@/lib/autotag'
 import { useSettings } from '@/lib/settings'
 import { useAuth } from '@/lib/auth'
 import { formDraftOpen, readEditDraft, readFormDraft, readHidden, writeEditDraft, writeFormDraft, type DreamFormDraft } from '@/lib/drafts'
-import { concealHidden, hasHidden, hiddenKeys, pickParts, type HiddenParts } from '@/lib/hidden'
+import { concealHidden, hasHidden, hiddenKeys, marker, pickParts, toQuiet, toStored, type HiddenParts } from '@/lib/hidden'
 import { useHiddenParts, usePrivacy } from '@/lib/privacy'
 import { HiddenPartsPanel, useSelectionTools, type TextState } from '@/components/SelectionTools'
+import { useHoldToShow } from '@/components/HiddenText'
 import { ErrorBox, Field, Segmented, Spinner, Switch, UseToday } from '@/components/ui'
 import { TagPicker } from '@/components/TagPicker'
 import { EmotionChips } from '@/components/EmotionChips'
@@ -72,7 +73,10 @@ export function DreamFormPage({ mode }: { mode: 'new' | 'edit' }) {
   const set = <K extends keyof FormState>(k: K, v: FormState[K]) => setF((s) => ({ ...s, [k]: v }))
   const fRef = useRef(f)
   fRef.current = f
-  const { forget } = usePrivacy()
+  const { forget, shown: hiddenShown } = usePrivacy()
+  const hold = useHoldToShow()
+  // The textarea shows markers only while hidden text is shown; otherwise they are invisible characters
+  const editorText = (t: string) => (hiddenShown ? t : toQuiet(t))
   // The parts already saved, while hidden text is shown
   const savedParts = useHiddenParts(mode === 'edit' ? id : null, editBase?.form.description)
 
@@ -124,7 +128,7 @@ export function DreamFormPage({ mode }: { mode: 'new' | 'edit' }) {
   useEffect(() => {
     if (autoTagMode === 'off' || loading) { setSuggestions([]); return }
     const timer = setTimeout(() => {
-      const found = suggestTags(`${f.title}\n${concealHidden(f.description, ' ')}`, allTags, f.tags).filter((s) => !dismissed.current.has(s.name.toLowerCase()))
+      const found = suggestTags(`${f.title}\n${concealHidden(f.description)}`, allTags, f.tags).filter((s) => !dismissed.current.has(s.name.toLowerCase()))
       if (autoTagMode === 'auto') {
         const apply = found.filter((s) => s.exists).map((s) => s.name)
         if (apply.length) {
@@ -158,8 +162,8 @@ export function DreamFormPage({ mode }: { mode: 'new' | 'edit' }) {
   const tools = useSelectionTools({
     textarea: dreamTa,
     ready: !loading,
-    get: () => ({ text: fRef.current.description, hidden: fRef.current.hidden }),
-    set: (next: TextState) => setF((s) => ({ ...s, description: next.text, hidden: next.hidden })),
+    get: () => ({ text: editorText(fRef.current.description), hidden: fRef.current.hidden }),
+    set: (next: TextState) => setF((s) => ({ ...s, description: toStored(next.text), hidden: next.hidden })),
     userId: uid,
     date: f.date,
     entryType: f.entry_type,
@@ -172,9 +176,11 @@ export function DreamFormPage({ mode }: { mode: 'new' | 'edit' }) {
     },
     onHidden: (body, after) => {
       // Out of a typed title too, and drop auto-tags that only the hidden words brought in
-      const conceal = (t: string) => (body.trim().length >= 2 ? t.split(body).join('[hidden]') : t)
+      // marker(0) never names a part, so concealing it just closes the gap
+      const words = body.trim()
+      const conceal = (t: string) => (words.length >= 2 && t.includes(words) ? concealHidden(t.split(words).join(marker(0))) : t)
       const still = new Set(
-        suggestTags(`${conceal(fRef.current.title)}\n${concealHidden(after.text, ' ')}`, allTags, []).map((x) => x.name.toLowerCase()),
+        suggestTags(`${conceal(fRef.current.title)}\n${concealHidden(toStored(after.text))}`, allTags, []).map((x) => x.name.toLowerCase()),
       )
       const drop = autoAdded.filter((n) => !still.has(n.toLowerCase()))
       setF((s) => ({ ...s, title: conceal(s.title), tags: s.tags.filter((n) => !drop.includes(n)) }))
@@ -191,10 +197,20 @@ export function DreamFormPage({ mode }: { mode: 'new' | 'edit' }) {
     setError(null)
     try {
       const induction = f.induction_method === 'other' ? f.induction_custom.trim() || null : f.induction_method || null
+      let description = f.description.trim()
+      if (!hiddenShown) {
+        // Markers are invisible while hidden text isn't shown, so one deleted then was deleted by
+        // accident: put it back at the end rather than lose its part
+        const have = hiddenKeys(description)
+        const known = [...hiddenKeys(editBase?.form.description ?? ''), ...Object.keys(f.hidden).map(Number)]
+        const lost = Array.from(new Set(known)).filter((k) => !have.includes(k))
+        // (a part carries its own leading space)
+        if (lost.length) description = description + lost.map(marker).join('')
+      }
       const fields = {
         date: f.date,
         title,
-        description: f.description.trim(),
+        description,
         lucidity: f.lucidity,
         induction_method: induction,
         induction_notes: f.induction_notes.trim() || null,
@@ -273,7 +289,7 @@ export function DreamFormPage({ mode }: { mode: 'new' | 'edit' }) {
         </div>
       </div>
 
-      <h1 className="text-2xl font-semibold tracking-tight mb-5">{mode === 'new' ? 'New dream' : 'Edit dream'}</h1>
+      <h1 className="text-2xl font-semibold tracking-tight mb-5 w-fit" {...hold}>{mode === 'new' ? 'New dream' : 'Edit dream'}</h1>
 
       <div className="grid gap-5">
         <div className="grid sm:grid-cols-[180px_1fr] gap-4">
@@ -398,8 +414,8 @@ export function DreamFormPage({ mode }: { mode: 'new' | 'edit' }) {
         <Field label={f.entry_type === 'note' ? 'Note' : 'Dream'}>
           <GrowingTextarea
             ref={dreamTa}
-            value={f.description}
-            onChange={(v) => set('description', v)}
+            value={editorText(f.description)}
+            onChange={(v) => set('description', toStored(v))}
             placeholder="Write everything you remember — scenes, feelings, oddities, what made you realize you were dreaming…"
             onKeyDown={onDreamKey}
             onFocus={() => setFieldFocused(true)}

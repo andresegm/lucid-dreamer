@@ -122,10 +122,9 @@ export function PrivacyProvider({ children }: { children: ReactNode }) {
         <Modal onClose={() => setPrompt(null)}>
           <PasscodeForm
             mode={prompt.kind === 'show' ? 'enter' : 'set'}
-            title={prompt.kind === 'show' ? 'Show hidden text' : 'Choose a passcode first'}
-            hint={prompt.kind === 'show'
-              ? (hasPin ? 'Hidden parts of every dream show until you hide them again.' : 'Hidden text needs a passcode. Choose one; it is asked for every time hidden text is shown.')
-              : 'Hidden text only shows again with this passcode.'}
+            // Says nothing about hidden text to someone who held a date by chance
+            title={prompt.kind === 'show' ? (hasPin ? 'Enter your passcode' : 'Choose a passcode') : 'Choose a passcode first'}
+            hint={prompt.kind === 'show' ? undefined : 'Hidden text only shows again with this passcode.'}
             onDone={done}
             onCancel={() => setPrompt(null)}
           />
@@ -143,7 +142,7 @@ export function usePrivacy(): PrivacyCtx {
 
 /**
  * A dream's hidden parts while hidden text is shown and the text has any; null otherwise
- * (and until they arrive), so callers fall back to "[hidden]".
+ * (and until they arrive), so callers leave the parts out.
  */
 export function useHiddenParts(dreamId: string | null | undefined, text: string | null | undefined): HiddenParts | null {
   const { shown, parts, load } = usePrivacy()

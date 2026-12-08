@@ -22,7 +22,7 @@ export function PhraseTagger({ onClose, onDone, initialPhrase = '' }: { onClose:
   const matches = useMemo(() => {
     const re = phrasePattern(phrase)
     if (!re || !texts) return []
-    return texts.filter((d) => re.test(d.title) || re.test(concealHidden(d.description, ' ')))
+    return texts.filter((d) => re.test(d.title) || re.test(concealHidden(d.description)))
   }, [phrase, texts])
 
   const tagName = name.trim() || phrase.trim().replace(/\s+/g, ' ')

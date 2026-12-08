@@ -17,7 +17,7 @@ export function DreamCard({ dream, showPreview, onToggleFavorite, hideDate, sele
   const isNote = dream.entry_type === 'note'
   const picked = selection?.picked.has(dream.id) ?? false
   const showStar = !!onToggleFavorite && !selection
-  // "[hidden]" in the preview, unless hidden text is shown
+  // Hidden parts are left out of the preview, unless hidden text is shown
   const hiddenParts = useHiddenParts(showPreview ? dream.id : null, dream.description)
   // The star sits beside the link, not inside it: a button inside a link is invalid and trips up keyboards and screen readers
   return (

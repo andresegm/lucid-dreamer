@@ -16,7 +16,9 @@ import { Segmented, UseToday } from '@/components/ui'
 import { useAuth } from '@/lib/auth'
 import { useDreamDate } from '@/lib/sleepTracker'
 import { readCapture, writeCapture, writeFormDraft } from '@/lib/drafts'
-import { concealHidden, hiddenKeys, pickParts, type HiddenParts } from '@/lib/hidden'
+import { concealHidden, hiddenKeys, marker, pickParts, toQuiet, toStored, type HiddenParts } from '@/lib/hidden'
+import { usePrivacy } from '@/lib/privacy'
+import { useHoldToShow } from '@/components/HiddenText'
 import { HiddenPartsPanel, useSelectionTools, type TextState } from '@/components/SelectionTools'
 
 export function CapturePage() {
@@ -31,6 +33,10 @@ export function CapturePage() {
   const [hidden, setHidden] = useState<HiddenParts>(() => boot?.hidden ?? {})
   const textState = useRef<TextState>({ text, hidden })
   textState.current = { text, hidden }
+  const { shown: hiddenShown } = usePrivacy()
+  const hold = useHoldToShow()
+  // `text` keeps markers as stored; the textarea shows them only while hidden text is shown
+  const editorText = (t: string) => (hiddenShown ? t : toQuiet(t))
   const [allTags, setAllTags] = useState<Tag[]>([])
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -50,7 +56,7 @@ export function CapturePage() {
   // Hidden words don't count, title or tag the dream
   const plain = useMemo(() => concealHidden(text), [text])
   const words = useMemo(() => wordCount(plain), [plain])
-  const suggestions = useMemo(() => suggestTags(concealHidden(text, ' '), allTags, []), [text, allTags])
+  const suggestions = useMemo(() => suggestTags(concealHidden(text), allTags, []), [text, allTags])
   const matches = useMemo(() => suggestions.filter((s) => s.exists), [suggestions])
   const impliedEmotions = useMemo(
     () => new Set(suggestions.filter((s) => isEmotion(s.name)).map((s) => s.name.toLowerCase())),
@@ -76,13 +82,13 @@ export function CapturePage() {
   const canSave = text.trim().length > 0 && !saving
 
   const setTextState = (next: TextState) => {
-    setText(next.text)
+    setText(toStored(next.text))
     setHidden(next.hidden)
   }
   const tools = useSelectionTools({
     textarea: ta,
     ready: true,
-    get: () => textState.current,
+    get: () => ({ text: editorText(textState.current.text), hidden: textState.current.hidden }),
     set: setTextState,
     userId: uid,
     date,
@@ -91,22 +97,30 @@ export function CapturePage() {
     autoTag: true,
   })
 
+  /** A marker deleted while invisible was deleted by accident: keep its part, at the end. */
+  function withLostMarkers(t: string): string {
+    if (hiddenShown) return t
+    const lost = Object.keys(hidden).map(Number).filter((k) => !hiddenKeys(t).includes(k))
+    return lost.length ? t + lost.map(marker).join('') : t
+  }
+
   async function save() {
     if (!canSave) return
     setSaving(true)
     setError(null)
     try {
+      const description = withLostMarkers(text.trim())
       const { dream: saved, queued } = await saveNewDream(uid, {
         date,
         title: titleFromDump(plain),
-        description: text.trim(),
+        description,
         lucidity,
         induction_method: null,
         induction_notes: null,
         wbtb,
         entry_type: 'dream',
         favorite: false,
-      }, saveNames, pickParts(hidden, hiddenKeys(text)))
+      }, saveNames, pickParts(hidden, hiddenKeys(description)))
       discarded.current = true
       writeCapture(uid, null)
       if (queued) showToast('No connection. Saved on this device; it uploads when you’re back online.')
@@ -161,7 +175,7 @@ export function CapturePage() {
         </button>
       </div>
 
-      <h1 className="text-2xl font-semibold tracking-tight">Write it down</h1>
+      <h1 className="text-2xl font-semibold tracking-tight w-fit" {...hold}>Write it down</h1>
       <p className="text-sm text-muted mt-1 mb-4">Don’t organize. Just dump everything you remember. Tags can wait.</p>
 
       <div className="flex flex-wrap items-center gap-3 mb-4">
@@ -208,8 +222,8 @@ export function CapturePage() {
 
       <GrowingTextarea
         ref={ta}
-        value={text}
-        onChange={setText}
+        value={editorText(text)}
+        onChange={(v) => setText(toStored(v))}
         placeholder="I was in…"
         onKeyDown={onKey}
         onFocus={() => setFieldFocused(true)}
