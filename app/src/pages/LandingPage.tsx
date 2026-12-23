@@ -6,6 +6,7 @@ import { parseJournal, type JournalImport } from '@/lib/impex'
 import type { DateOrder } from '@/lib/journalDates'
 import { SIGN_CATEGORY_LABELS, type SignCategory } from '@/lib/signScan'
 import { ImportPreview } from '@/components/ImportPreview'
+import { FoundingOffer } from '@/components/FoundingOffer'
 import { PLUS_PRICE, PlusInterest } from '@/components/PlusInterest'
 
 const SIGNUP = '/login?mode=signup'
@@ -127,6 +128,7 @@ export function LandingPage() {
               <p className="text-muted mt-4 leading-relaxed">
                 Everything on this page is free right now. We’re considering a paid plan, Lucid Plus, at {PLUS_PRICE}. If you’d want it, say so and we’ll write to you if it opens.
               </p>
+              <FoundingOffer />
             </div>
             <div>
               <h3 className="font-medium">What Plus would include</h3>

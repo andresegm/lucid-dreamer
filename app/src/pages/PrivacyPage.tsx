@@ -1,16 +1,16 @@
 import { useEffect, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { useAuth } from '@/lib/auth'
+import { ContactForm } from '@/components/ContactForm'
 
 /** Change this date whenever the text below changes. */
 const UPDATED = 'December 23, 2026'
-
-/** Where people write about their data. A private address belongs here: { label: 'you@…', href: 'mailto:you@…' }. */
-const CONTACT = { label: 'the project’s GitHub page', href: 'https://github.com/andresegm/lucid-dreamer/issues', isPublic: true }
 
 const LINK = 'text-fg underline decoration-[var(--accent)] underline-offset-2'
 
 /** What the app stores and who else handles it. Keep in step with supabase/, lib/monitoring.ts and main.tsx. */
 export function PrivacyPage() {
+  const { email } = useAuth()
   useEffect(() => { window.scrollTo(0, 0) }, [])
   return (
     <main className="max-w-2xl mx-auto px-5 pb-24" style={{ paddingTop: 'max(2rem, calc(env(safe-area-inset-top, 0px) + 1rem))' }}>
@@ -29,6 +29,7 @@ export function PrivacyPage() {
           <li><B>Your nights:</B> sleep logs, practice sessions and reality checks, if you use them.</li>
           <li><B>Your settings</B>, and how many voice recordings you’ve used each day.</li>
           <li><B>Lucid Plus:</B> your email, if you ask to hear when it opens. It is used only for that.</li>
+          <li><B>Messages you send us:</B> the text and your email, used to answer you.</li>
         </List>
         <p>Dreams can say a lot about a person, including their health, beliefs or sex life. You decide what to write, and you can delete any of it.</p>
       </Part>
@@ -70,7 +71,7 @@ export function PrivacyPage() {
         <List>
           <li><B>One dream:</B> delete it in the app and it is removed from the database.</li>
           <li><B>A copy of your journal:</B> Settings → Export. Unlock tags and show hidden text first to include them.</li>
-          <li><B>Your whole account, or your email on the Plus list:</B> ask, and it will be deleted along with everything attached to it.</li>
+          <li><B>Your whole account, or your email on the Plus list:</B> <a className={LINK} href="#contact">ask below</a>, and it will be deleted along with everything attached to it.</li>
         </List>
         <p>Otherwise it’s kept for as long as you have an account.</p>
       </Part>
@@ -85,20 +86,21 @@ export function PrivacyPage() {
         <p>Lucid isn’t meant for anyone under 16.</p>
       </Part>
 
-      <Part title="Changes and questions">
+      <Part title="Changes">
         <p>If this page changes, the date at the top changes with it.</p>
-        <p>
-          To ask something or have data removed, write through <a className={LINK} href={CONTACT.href} target="_blank" rel="noreferrer">{CONTACT.label}</a>.
-          {CONTACT.isPublic && ' Messages there are public, so don’t include your email or anything from your journal. Just say you have a privacy request, and we’ll arrange a private way to reply.'}
-        </p>
+      </Part>
+
+      <Part title="Ask, or have data removed" id="contact">
+        <p>To have an account deleted, sign in first if you can, so we know the request is yours.</p>
+        <ContactForm email={email ?? ''} />
       </Part>
     </main>
   )
 }
 
-function Part({ title, children }: { title: string; children: ReactNode }) {
+function Part({ title, id, children }: { title: string; id?: string; children: ReactNode }) {
   return (
-    <section className="mt-10">
+    <section id={id} className="mt-10">
       <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
       <div className="grid gap-3 mt-3 text-muted leading-relaxed">{children}</div>
     </section>

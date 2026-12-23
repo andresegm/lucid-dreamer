@@ -23,8 +23,8 @@ React + Vite + Tailwind in `app/`. Supabase for Postgres, Auth, and an optional 
 - **Hidden text** — any number of parts of a dream can be hidden. A hidden part is simply left out, and the text closes over the gap, so nothing in the dream, list previews, copies, export, search, auto-tag, the editor or the dream-sign scan shows that anything is missing. Settings → Privacy (or holding a dream’s date) plus the passcode shows the hidden parts of every dream; one tap hides them again (as does a reload)
 - **Settings** — appearance (synced to your profile), auto-tag, auto-lock, locked tags and hidden text with one privacy passcode, calendar reminders (morning, bedtime, optional reality-check nudges and a WBTB alert), emotion-scan beta, export
 - **Import** — an old journal from a Word document, notes (.txt, .md or pasted), a spreadsheet (.csv), another app’s .json, or a Lucid export. Each entry needs to start with its full date; the page shows what it found, and asks when 03/04 could be read two ways, before anything is saved. Files are read on the device
-- **Privacy** — `/privacy` says what is stored and who handles it. Update `PrivacyPage.tsx` when that changes; its `CONTACT` is where people write
-- **Lucid Plus interest** — the public page and Settings collect emails from people who would pay for a Plus plan. Nothing is sold yet
+- **Privacy** — `/privacy` says what is stored and who handles it. Update `PrivacyPage.tsx` when that changes. Its form saves messages to `contact_messages`
+- **Lucid Plus interest** — the public page and Settings collect emails from people who would pay for a Plus plan. Nothing is sold yet. The first 20 confirmed accounts are promised night sessions, the full practice plan and advanced stats free for life: `founding_status()` says who has a place, and the offer disappears when they’re gone
 
 ## Run locally
 
@@ -43,7 +43,7 @@ npm run dev                 # http://localhost:5173
 
 The live project already has tables, RLS, and Auth. Only do this for a **new** Supabase project.
 
-1. Run in the SQL Editor, in order: `per-user.sql`, `lockdown.sql`, `profiles.sql`, `voice.sql`, `hardening.sql`, `sleep.sql`, `tag-lock.sql`, `practice.sql`, `dream-signs.sql`, `hidden-text.sql`, `plus-interest.sql`
+1. Run in the SQL Editor, in order: `per-user.sql`, `lockdown.sql`, `profiles.sql`, `voice.sql`, `hardening.sql`, `sleep.sql`, `tag-lock.sql`, `practice.sql`, `dream-signs.sql`, `hidden-text.sql`, `plus-interest.sql`, `contact.sql`, `founding.sql`
 2. **Authentication → Email** — enable Email, Confirm email, and signup
 3. **URL Configuration** — Site URL and redirects = your app origin
 4. Deploy `app/` as a static SPA (Vercel: root `app`, `npm run build`, output `dist`) with the two `VITE_*` variables (plus optional `VITE_SENTRY_DSN` for error reports)
@@ -71,6 +71,7 @@ RLS on every table; each row is limited to `auth.uid()`.
 - `profiles` — settings and Stats filters
 - `dream_hidden` — hidden parts of a dream (dream, part number, text). The dream's text keeps a `⟦hidden N⟧` marker where each part was (an invisible character in the editor while hidden text isn't shown); the app reads this table only while hidden text is shown, to save, or to undo a delete. Until `hidden-text.sql` is run, Hide explains that it needs it and changes nothing
 - `plus_interest` — emails left for Lucid Plus. Written only by `join_plus_interest()`; read it in the Supabase Table Editor. Until `plus-interest.sql` is run, the form says the email wasn’t saved
+- `contact_messages` — messages from the privacy page, with the sender’s account if signed in. Written only by `send_contact_message()`; read them in the Supabase Table Editor
 - `practice_days` — one row per day: reality checks counted, and the night session done for that morning (cue, dream used). Until `practice.sql` is run, these stay on the device and upload once the table exists
 - `voice_daily` — recordings used today (UTC), incremented only by `claim_voice_use()`
 - `dream_sign_scans` — the day of the last dream-sign scan and its result, written only by the `dream-signs` function

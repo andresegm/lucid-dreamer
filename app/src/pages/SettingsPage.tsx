@@ -10,6 +10,7 @@ import { usePrivacy } from '@/lib/privacy'
 import type { SortOrder } from '@/lib/types'
 import { Field, PageHeader, Segmented, Spinner, Switch } from '@/components/ui'
 import { EmotionScan } from '@/components/EmotionScan'
+import { FoundingOffer } from '@/components/FoundingOffer'
 import { PLUS_PITCH, PlusInterest } from '@/components/PlusInterest'
 import { LockedTags } from '@/components/LockedTags'
 import { downloadReminders, nudgeTimes } from '@/lib/reminders'
@@ -241,6 +242,7 @@ export function SettingsPage() {
       <section className="card mb-4" id="plus">
         <h2 className="font-semibold mb-1">Lucid Plus</h2>
         <p className="text-xs text-muted mb-4">{PLUS_PITCH}</p>
+        <FoundingOffer />
         <PlusInterest source="settings" email={email ?? ''} />
       </section>
 
