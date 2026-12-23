@@ -5,7 +5,6 @@ import { AuthProvider, useAuth } from '@/lib/auth'
 import { PrivacyProvider } from '@/lib/privacy'
 import { configError } from '@/lib/supabase'
 import { Layout } from '@/components/Layout'
-import { LandingPage } from '@/pages/LandingPage'
 import { LoginPage } from '@/pages/LoginPage'
 import { DashboardPage } from '@/pages/DashboardPage'
 import { DreamsPage } from '@/pages/DreamsPage'
@@ -42,6 +41,8 @@ function page<M, K extends keyof M>(load: () => Promise<M>, name: K) {
 
 // The morning path (Home → Write now → the saved dream) ships in the first download.
 // Everything else, Stats and its charting library above all, loads when first opened.
+const LandingPage = page(() => import('@/pages/LandingPage'), 'LandingPage')
+const ImportPage = page(() => import('@/pages/ImportPage'), 'ImportPage')
 const DreamFormPage = page(() => import('@/pages/DreamFormPage'), 'DreamFormPage')
 const StatsPage = page(() => import('@/pages/StatsPage'), 'StatsPage')
 const TagsPage = page(() => import('@/pages/TagsPage'), 'TagsPage')
@@ -72,7 +73,7 @@ function Gate() {
   if (!session) {
     return (
       <Routes>
-        <Route path="/" element={<LandingPage />} />
+        <Route path="/" element={<Suspense fallback={<PageLoading />}><LandingPage /></Suspense>} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
@@ -91,6 +92,7 @@ function Gate() {
         <Route path="tags" element={<TagsPage />} />
         <Route path="tag/:id" element={<TagPage />} />
         <Route path="settings" element={<SettingsPage />} />
+        <Route path="import" element={<ImportPage />} />
         <Route path="learn" element={<LearnPage />} />
         <Route path="sleep" element={<SleepPage />} />
         <Route path="practice" element={<PracticePage />} />

@@ -184,6 +184,9 @@ export function DashboardPage() {
               <p className="font-medium">Nothing written yet</p>
               <p className="text-sm text-muted mt-1 mb-4">A single image is enough for the first entry.</p>
               <button className="btn btn-primary" onClick={() => navigate('/capture')}><Plus size={16} /> Write now</button>
+              <p className="text-sm text-muted mt-5">
+                Kept a journal somewhere else? <Link to="/import" className="text-fg underline decoration-[var(--accent)] underline-offset-2">Bring it in</Link>
+              </p>
             </div>
           ) : (
             <DreamNightList dreams={recent} showPreview={settings.showPreview} onToggleFavorite={toggleFav} />

@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'react'
 import { CalendarPlus, Check, Download, LogOut, RotateCcw, Smartphone, Upload } from 'lucide-react'
 import clsx from 'clsx'
+import { Link } from 'react-router-dom'
 import { ACCENT_PRESETS, useSettings, type AutoTagMode, type Density, type Theme } from '@/lib/settings'
 import { useAuth } from '@/lib/auth'
-import { fetchAllFull, fetchAllHiddenParts, importEntries } from '@/lib/api'
+import { fetchAllFull, fetchAllHiddenParts } from '@/lib/api'
 import { hasHidden, readableText } from '@/lib/hidden'
 import { usePrivacy } from '@/lib/privacy'
-import { parseImport } from '@/lib/impex'
 import type { SortOrder } from '@/lib/types'
 import { Field, PageHeader, Segmented, Spinner, Switch } from '@/components/ui'
 import { EmotionScan } from '@/components/EmotionScan'
+import { PLUS_PITCH, PlusInterest } from '@/components/PlusInterest'
 import { LockedTags } from '@/components/LockedTags'
 import { downloadReminders, nudgeTimes } from '@/lib/reminders'
 import { fetchAllSleepLogs, fetchSleepLogs, type SleepLog } from '@/lib/sleep'
@@ -21,8 +22,6 @@ export function SettingsPage() {
   const { signOut, email } = useAuth()
   const { shown: hiddenShown, always: hiddenAlways, setAlways: setHiddenAlways } = usePrivacy()
   const [exporting, setExporting] = useState<null | 'json' | 'txt' | 'csv'>(null)
-  const [importing, setImporting] = useState(false)
-  const [importNote, setImportNote] = useState<string | null>(null)
 
   const [sleepLogs, setSleepLogs] = useState<SleepLog[]>([])
 
@@ -83,25 +82,6 @@ export function SettingsPage() {
       URL.revokeObjectURL(a.href)
     } finally {
       setExporting(null)
-    }
-  }
-
-  async function onImport(file: File) {
-    setImporting(true)
-    setImportNote(null)
-    try {
-      const text = await file.text()
-      const rows = parseImport(file.name, text)
-      if (!rows.length) {
-        setImportNote('Nothing we could read in that file.')
-        return
-      }
-      const { created, skipped } = await importEntries(rows)
-      setImportNote(skipped ? `Added ${created}. Skipped ${skipped} already in the journal.` : `Added ${created}.`)
-    } catch (e) {
-      setImportNote(e instanceof Error ? e.message : String(e))
-    } finally {
-      setImporting(false)
     }
   }
 
@@ -254,23 +234,14 @@ export function SettingsPage() {
 
       <section className="card mb-4">
         <h2 className="font-semibold mb-1">Import</h2>
-        <p className="text-xs text-muted mb-4">Bring back the dreams from a Lucid export (.json, .csv, or .txt). Entries already in the journal are skipped.</p>
-        <label className="btn inline-flex cursor-pointer">
-          {importing ? <Spinner /> : <Upload size={16} />}
-          Choose file
-          <input
-            type="file"
-            accept=".json,.csv,.txt,text/plain,text/csv,application/json"
-            className="sr-only"
-            disabled={importing}
-            onChange={(e) => {
-              const file = e.target.files?.[0]
-              e.target.value = ''
-              if (file) void onImport(file)
-            }}
-          />
-        </label>
-        {importNote && <p className="text-sm text-muted mt-3">{importNote}</p>}
+        <p className="text-xs text-muted mb-4">Bring in an old journal from a notes app, a Word document, or a spreadsheet, or restore a Lucid export. You see what was found before anything is added.</p>
+        <Link to="/import" className="btn inline-flex"><Upload size={16} /> Import a journal</Link>
+      </section>
+
+      <section className="card mb-4" id="plus">
+        <h2 className="font-semibold mb-1">Lucid Plus</h2>
+        <p className="text-xs text-muted mb-4">{PLUS_PITCH}</p>
+        <PlusInterest source="settings" email={email ?? ''} />
       </section>
 
       <div className="flex flex-wrap justify-between gap-2">

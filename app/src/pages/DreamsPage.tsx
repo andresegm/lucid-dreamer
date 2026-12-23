@@ -172,7 +172,7 @@ export function DreamsPage() {
         <EmptyState
           title={activeCount ? 'No dreams match these filters' : 'No dreams yet'}
           hint={activeCount ? 'Try loosening a filter or clearing them all.' : 'Record your first dream to get started.'}
-          action={activeCount ? <button className="btn" onClick={clear}>Clear filters</button> : <button className="btn btn-primary" onClick={() => navigate('/new')}><Plus size={16} /> New dream</button>}
+          action={activeCount ? <button className="btn" onClick={clear}>Clear filters</button> : <div className="flex flex-wrap justify-center gap-2"><button className="btn btn-primary" onClick={() => navigate('/new')}><Plus size={16} /> New dream</button><button className="btn" onClick={() => navigate('/import')}>Import a journal</button></div>}
         />
       ) : (
         <>

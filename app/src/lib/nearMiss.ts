@@ -57,7 +57,9 @@ export function nearMissesIn(text: string, limit = 3): NearMiss[] {
   for (const m of concealHidden(text).matchAll(/[^.!?\n]+[.!?]*/g)) {
     const sentence = m[0].trim()
     if (sentence.length < 8) continue
-    const rule = RULES.find((r) => r.pattern.test(sentence))
+    // Phones type ’ where the rules have '
+    const straight = sentence.replace(/’/g, "'")
+    const rule = RULES.find((r) => r.pattern.test(straight))
     if (rule) found.push({ kind: rule.kind, label: rule.label, text: clip(sentence), weight: rule.weight, at: at++ })
   }
   return found

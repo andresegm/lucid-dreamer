@@ -252,7 +252,9 @@ export async function fetchTag(id: string): Promise<Tag | null> {
 
 /** Create any tags that don't yet exist (case-insensitive) and return ids for all names. */
 export async function ensureTags(names: string[]): Promise<Tag[]> {
-  const clean = Array.from(new Set(names.map((n) => n.trim()).filter(Boolean)))
+  const byName = new Map<string, string>()
+  for (const n of names.map((x) => x.trim()).filter(Boolean)) if (!byName.has(n.toLowerCase())) byName.set(n.toLowerCase(), n)
+  const clean = Array.from(byName.values())
   if (!clean.length) return []
   const { data: existing, error } = await supabase.from('tags').select('id, name, color, locked')
   if (error) throw error
@@ -303,42 +305,60 @@ export async function createDream(
 
 export type ImportDraft = Omit<DreamInput, 'tagIds'> & { tagNames: string[]; hidden?: HiddenParts }
 
+/** An entry is the same one if its date and text match; the title only counts when there is no text. */
+const importKey = (d: { date: string; title: string; description: string }) => `${d.date}\n${d.description.trim() || d.title.trim()}`
+
 /** Date + title + body only, for import dedupe. Avoids downloading tags and metadata. */
 async function fetchImportKeys(): Promise<Set<string>> {
   const data = await fetchEvery((from, to) =>
     supabase.from('dreams').select('date, title, description').order('id', { ascending: true }).range(from, to),
   )
-  return new Set(data.map((d) => `${d.date}\n${d.title}\n${d.description}`))
+  return new Set(data.map(importKey))
 }
 
-export async function importEntries(rows: ImportDraft[]): Promise<{ created: number; skipped: number }> {
+const IMPORT_BATCH = 100
+
+/** Saved in batches: an old journal can hold thousands of entries. A failed batch is taken back, so trying again picks up from there. */
+export async function importEntries(rows: ImportDraft[], onProgress?: (done: number, total: number) => void): Promise<{ created: number; skipped: number }> {
   if (!rows.length) return { created: 0, skipped: 0 }
   const seen = await fetchImportKeys()
+  const fresh = rows.filter((row) => {
+    const key = importKey(row)
+    return seen.has(key) ? false : !!seen.add(key)
+  })
+  const tags = await ensureTags(fresh.flatMap((r) => r.tagNames))
+  const tagId = new Map(tags.map((t) => [t.name.toLowerCase(), t.id]))
+  const now = Date.now()
   let created = 0
-  let skipped = 0
-  for (const row of rows) {
-    const key = `${row.date}\n${row.title}\n${row.description}`
-    if (seen.has(key)) {
-      skipped++
-      continue
+  try {
+    for (let i = 0; i < fresh.length; i += IMPORT_BATCH) {
+      const batch = fresh.slice(i, i + IMPORT_BATCH).map((row, n) => ({ row, id: crypto.randomUUID(), at: now + i + n }))
+      const { error } = await supabase.from('dreams').insert(batch.map(({ row, id, at }) => {
+        const { tagNames: _tags, hidden: _hidden, ...fields } = row
+        void _tags; void _hidden
+        // A moment apart, so dreams from the same night keep the order they had in the file
+        return { ...fields, id, source: 'import', created_at: new Date(at).toISOString() }
+      }))
+      if (error) throw error
+      try {
+        const links = batch.flatMap(({ row, id }) =>
+          Array.from(new Set(row.tagNames.map((n) => tagId.get(n.trim().toLowerCase())))).filter(Boolean).map((tag_id) => ({ dream_id: id, tag_id })))
+        if (links.length) {
+          const { error: linkErr } = await supabase.from('dream_tags').insert(links)
+          if (linkErr) throw linkErr
+        }
+        for (const { row, id } of batch) if (row.hidden) await writeHiddenParts(id, row.hidden, null)
+      } catch (e) {
+        await supabase.from('dreams').delete().in('id', batch.map((b) => b.id))
+        throw e
+      }
+      created += batch.length
+      onProgress?.(created, fresh.length)
     }
-    const tags = await ensureTags(row.tagNames)
-    await createDream({
-      date: row.date,
-      title: row.title,
-      description: row.description,
-      lucidity: row.lucidity,
-      induction_method: row.induction_method,
-      induction_notes: row.induction_notes,
-      wbtb: row.wbtb,
-      entry_type: row.entry_type,
-      favorite: row.favorite,
-      tagIds: tags.map((t) => t.id),
-    }, 'import', undefined, row.hidden ? { hidden: row.hidden } : undefined)
-    seen.add(key)
-    created++
+  } finally {
+    dropJournal()
   }
-  return { created, skipped }
+  return { created, skipped: rows.length - fresh.length }
 }
 
 /**
