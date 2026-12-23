@@ -23,6 +23,7 @@ React + Vite + Tailwind in `app/`. Supabase for Postgres, Auth, and an optional 
 - **Hidden text** — any number of parts of a dream can be hidden. A hidden part is simply left out, and the text closes over the gap, so nothing in the dream, list previews, copies, export, search, auto-tag, the editor or the dream-sign scan shows that anything is missing. Settings → Privacy (or holding a dream’s date) plus the passcode shows the hidden parts of every dream; one tap hides them again (as does a reload)
 - **Settings** — appearance (synced to your profile), auto-tag, auto-lock, locked tags and hidden text with one privacy passcode, calendar reminders (morning, bedtime, optional reality-check nudges and a WBTB alert), emotion-scan beta, export
 - **Import** — an old journal from a Word document, notes (.txt, .md or pasted), a spreadsheet (.csv), another app’s .json, or a Lucid export. Each entry needs to start with its full date; the page shows what it found, and asks when 03/04 could be read two ways, before anything is saved. Files are read on the device
+- **Privacy** — `/privacy` says what is stored and who handles it. Update `PrivacyPage.tsx` when that changes; its `CONTACT` is where people write
 - **Lucid Plus interest** — the public page and Settings collect emails from people who would pay for a Plus plan. Nothing is sold yet
 
 ## Run locally

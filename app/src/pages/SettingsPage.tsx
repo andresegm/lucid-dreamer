@@ -199,7 +199,7 @@ export function SettingsPage() {
 
       <section className="card mb-4">
         <h2 className="font-semibold mb-1">Privacy</h2>
-        <p className="text-xs text-muted mb-4">Lock the journal after a period of inactivity, and keep private tags out of sight.</p>
+        <p className="text-xs text-muted mb-4">Lock the journal after a period of inactivity, and keep private tags out of sight. <Link to="/privacy" className="underline underline-offset-2 hover:text-fg">What Lucid keeps, and who handles it</Link></p>
         <Field label="Auto-lock">
           <Segmented<string> value={String(settings.lockTimeoutMin)} onChange={(v) => update({ lockTimeoutMin: Number(v) })} options={[{ value: '0', label: 'Never' }, { value: '5', label: '5 min' }, { value: '15', label: '15 min' }, { value: '60', label: '1 hour' }]} />
         </Field>

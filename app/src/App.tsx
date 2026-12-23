@@ -42,6 +42,7 @@ function page<M, K extends keyof M>(load: () => Promise<M>, name: K) {
 // The morning path (Home → Write now → the saved dream) ships in the first download.
 // Everything else, Stats and its charting library above all, loads when first opened.
 const LandingPage = page(() => import('@/pages/LandingPage'), 'LandingPage')
+const PrivacyPage = page(() => import('@/pages/PrivacyPage'), 'PrivacyPage')
 const ImportPage = page(() => import('@/pages/ImportPage'), 'ImportPage')
 const DreamFormPage = page(() => import('@/pages/DreamFormPage'), 'DreamFormPage')
 const StatsPage = page(() => import('@/pages/StatsPage'), 'StatsPage')
@@ -75,6 +76,7 @@ function Gate() {
       <Routes>
         <Route path="/" element={<Suspense fallback={<PageLoading />}><LandingPage /></Suspense>} />
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/privacy" element={<Suspense fallback={<PageLoading />}><PrivacyPage /></Suspense>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     )
@@ -100,6 +102,7 @@ function Gate() {
       </Route>
       {/* Outside the layout: nothing on screen at 4 a.m. but the session */}
       <Route path="/night" element={<Suspense fallback={<PageLoading />}><NightPage /></Suspense>} />
+      <Route path="/privacy" element={<Suspense fallback={<PageLoading />}><PrivacyPage /></Suspense>} />
       <Route path="/login" element={<Navigate to="/" replace />} />
     </Routes>
   )

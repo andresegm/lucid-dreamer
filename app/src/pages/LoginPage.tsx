@@ -197,6 +197,8 @@ export function LoginPage() {
         {!recovery && (
           <p className="text-center text-xs text-faint mt-6">
             <Link to="/" className="hover:text-fg">← Back to Lucid</Link>
+            <span aria-hidden> · </span>
+            <Link to="/privacy" className="hover:text-fg">Privacy</Link>
           </p>
         )}
       </form>

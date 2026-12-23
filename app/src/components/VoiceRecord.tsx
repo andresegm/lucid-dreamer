@@ -175,7 +175,7 @@ export function VoiceRecord({
         <p className="text-[11px] text-faint">
           {atLimit
             ? '2 recordings used today · resets tomorrow'
-            : `Stops at 5 min · ${remaining} left today`}
+            : `Stops at 5 min · ${remaining} left today · transcribed by OpenAI`}
         </p>
       )}
       {error && <p className="text-xs text-danger max-w-xs text-right">{error}</p>}

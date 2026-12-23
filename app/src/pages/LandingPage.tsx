@@ -147,6 +147,11 @@ export function LandingPage() {
           <Link to={SIGNUP} className="btn btn-primary px-5 py-2.5 mt-6">Start your journal</Link>
         </section>
       </main>
+
+      <footer className="relative z-10 max-w-6xl mx-auto px-5 pb-10 text-sm text-muted flex gap-5">
+        <Link to="/privacy" className="hover:text-fg">Privacy</Link>
+        <Link to="/login" className="hover:text-fg">Sign in</Link>
+      </footer>
     </div>
   )
 }

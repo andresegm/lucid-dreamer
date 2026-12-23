@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Check } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { supabase } from '@/lib/supabase'
 import { Spinner } from '@/components/ui'
 
@@ -54,7 +55,7 @@ export function PlusInterest({ source, email: known = '' }: { source: 'landing' 
         </button>
       </div>
       {error && <p className="text-sm text-danger mt-2" role="alert">{error}</p>}
-      <p className="text-xs text-muted mt-2">{known ? `We’ll use ${known}, only for this.` : 'No card, no commitment. Your email is used only for this.'}</p>
+      <p className="text-xs text-muted mt-2">{known ? `We’ll use ${known}, only for this.` : 'No card, no commitment. Your email is used only for this.'} <Link to="/privacy" className="underline underline-offset-2 hover:text-fg">Privacy</Link></p>
     </form>
   )
 }
