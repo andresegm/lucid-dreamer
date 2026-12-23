@@ -26,7 +26,7 @@ export function FoundingOffer() {
   if (status === 'open') {
     return (
       <div className="mt-6 pt-6 border-t" style={{ borderColor: 'var(--border)' }}>
-        <p className="font-medium">The first {FOUNDING_PLACES} people keep it for life.</p>
+        <p className="font-medium">The first {FOUNDING_PLACES} people keep the practice tools for life.</p>
         <p className="text-muted mt-1 leading-relaxed">
           There are still places. Create an account and confirm your email, and {KEEPS} stay free for you for as long as Lucid runs.
         </p>
