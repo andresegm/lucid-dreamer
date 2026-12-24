@@ -1,4 +1,5 @@
--- The first 24 accounts keep night sessions and the full practice plan free for life. Safe to re-run.
+-- The first 24 accounts keep night sessions, the full practice plan and one dream-sign scan a month free for life.
+-- Safe to re-run.
 -- Places go by when the email was confirmed, so nobody can lose one: a later account can't move ahead, and a
 -- deleted account only moves people up. Keep 24 in sync with FOUNDING_PLACES in app/src/components/FoundingOffer.tsx
 
