@@ -1,12 +1,13 @@
 import { useDeferredValue, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { AlarmClock, BarChart3, Eye, EyeOff, GraduationCap, Mic, Moon, Tags, WifiOff } from 'lucide-react'
+import { AlarmClock, BedDouble, Eye, EyeOff, GraduationCap, Mic, Moon, Tags, WifiOff } from 'lucide-react'
 import { nearMissesIn } from '@/lib/nearMiss'
 import { parseJournal, type JournalImport } from '@/lib/impex'
 import type { DateOrder } from '@/lib/journalDates'
 import { SIGN_CATEGORY_LABELS, type SignCategory } from '@/lib/signScan'
 import { ImportPreview } from '@/components/ImportPreview'
 import { FoundingOffer } from '@/components/FoundingOffer'
+import { StatsDemo } from '@/components/StatsDemo'
 import { PLUS_PRICE, PlusInterest } from '@/components/PlusInterest'
 
 const SIGNUP = '/login?mode=signup'
@@ -36,7 +37,7 @@ I looked at my hands and knew. Then I flew.`
 const INSIDE = [
   { icon: Mic, title: 'Voice, for when typing wakes you up', body: 'Talk for up to five minutes and it becomes text you can edit.' },
   { icon: AlarmClock, title: 'Wake Back To Bed planner', body: 'Pick your nights. It suggests an alarm from your usual bedtime.' },
-  { icon: BarChart3, title: 'What helps you, in your own numbers', body: 'See how recall and lucidity line up with your sleep and practice nights.' },
+  { icon: BedDouble, title: 'A sleep log beside your dreams', body: 'Note bedtimes and wake-ups, and see how each kind of night lines up with recall.' },
   { icon: Tags, title: 'Tags that keep up', body: 'Tag every dream that mentions a word, and merge the near-duplicates.' },
   { icon: WifiOff, title: 'Works offline', body: 'Write a dream or run a night session with no signal. It uploads later.' },
   { icon: GraduationCap, title: 'The basics, explained', body: 'Sleep stages, recall, and the main induction methods, in plain words.' },
@@ -101,6 +102,14 @@ export function LandingPage() {
         </section>
 
         <NightBand />
+
+        <section id="stats" className="landing-anchor max-w-6xl mx-auto px-5 pt-20">
+          <h2 className="landing-h2 max-w-2xl">See whether the practice is working.</h2>
+          <p className="text-muted mt-4 mb-8 leading-relaxed max-w-2xl">
+            Lucid counts for you: how many mornings you remember, how often you notice you’re dreaming, which technique got you there, and what keeps turning up in the same dreams.
+          </p>
+          <StatsDemo />
+        </section>
 
         <ImportDemo />
 
