@@ -7,7 +7,7 @@ import { Segmented, Spinner } from '@/components/ui'
 type Mode = 'signin' | 'signup' | 'forgot' | 'check-email'
 
 export function LoginPage() {
-  const { signIn, signUp, requestReset, updatePassword, resendSignup, recovery, email: sessionEmail } = useAuth()
+  const { signIn, signUp, requestReset, updatePassword, resendSignup, recovery, email: sessionEmail, linkNotice, clearLinkNotice } = useAuth()
   const [params] = useSearchParams()
   const [mode, setMode] = useState<Mode>(() => (params.get('mode') === 'signup' ? 'signup' : 'signin'))
   const [email, setEmail] = useState('')
@@ -106,6 +106,10 @@ export function LoginPage() {
           </div>
         )}
 
+        {linkNotice && !recovery && mode !== 'check-email' && (
+          <p className="card text-sm leading-relaxed mb-4" role="status">{linkNotice}</p>
+        )}
+
         <div className="card" style={{ padding: '1.25rem' }}>
           {mode === 'check-email' && !recovery ? (
             <div className="grid gap-3">
@@ -196,9 +200,9 @@ export function LoginPage() {
         </div>
         {!recovery && (
           <p className="text-center text-xs text-faint mt-6">
-            <Link to="/" className="hover:text-fg">← Back to Lucid</Link>
+            <Link to="/" className="hover:text-fg" onClick={clearLinkNotice}>← Back to Lucid</Link>
             <span aria-hidden> · </span>
-            <Link to="/privacy" className="hover:text-fg">Privacy</Link>
+            <Link to="/privacy" className="hover:text-fg" onClick={clearLinkNotice}>Privacy</Link>
           </p>
         )}
       </form>

@@ -63,14 +63,14 @@ function PageLoading() {
 }
 
 function Gate() {
-  const { session, loading, recovery } = useAuth()
+  const { session, loading, recovery, linkNotice } = useAuth()
   if (loading)
     return (
       <div className="min-h-full flex items-center justify-center text-muted">
         <Spinner />
       </div>
     )
-  if (recovery) return <LoginPage />
+  if (recovery || (!session && linkNotice)) return <LoginPage />
   if (!session) {
     return (
       <Routes>

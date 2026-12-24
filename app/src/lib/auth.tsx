@@ -1,9 +1,35 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from './supabase'
+import { LINK_NOTICE, readEmailLink } from './emailLink'
 import { useSettings } from './settings'
 
 const redirectTo = () => `${window.location.origin}/`
+
+const cleanUrl = () => window.history.replaceState(window.history.state, '', window.location.pathname)
+
+const emailLink = readEmailLink(window.location.search, window.location.hash)
+// Straight away, so a one-time token never reaches the browser history or the page-view counts.
+// A default link's code stays: the client still has to read it.
+if (emailLink && emailLink.kind !== 'code') cleanUrl()
+
+async function openSession(): Promise<{ session: Session | null; notice: string | null }> {
+  let notice: string | null = null
+  if (emailLink?.kind === 'token') {
+    const { error } = await supabase.auth.verifyOtp({ token_hash: emailLink.token, type: emailLink.type })
+    if (error) notice = error.name === 'AuthRetryableFetchError' ? LINK_NOTICE.offline : LINK_NOTICE.used
+  } else if (emailLink?.kind === 'failed') {
+    notice = LINK_NOTICE.used
+  }
+  const { data } = await supabase.auth.getSession()
+  if (emailLink?.kind === 'code' && !data.session) {
+    cleanUrl()
+    notice = LINK_NOTICE.otherBrowser
+  }
+  return { session: data.session, notice: data.session ? null : notice }
+}
+/** Once per page load: a link's token only works once */
+let opening: ReturnType<typeof openSession> | null = null
 
 /** Last time the journal was used, so auto-lock still applies after the tab was closed or the phone slept. */
 const ACTIVE_KEY = 'ldj.lastActive'
@@ -32,6 +58,8 @@ interface AuthCtx {
   loading: boolean
   recovery: boolean
   email: string | null
+  /** Why a link from an email didn't sign the person in */
+  linkNotice: string | null
   signIn: (email: string, password: string) => Promise<string | null>
   signUp: (email: string, password: string) => Promise<'check-email' | string | null>
   signOut: () => Promise<void>
@@ -39,6 +67,7 @@ interface AuthCtx {
   updatePassword: (password: string) => Promise<string | null>
   resendSignup: (email: string) => Promise<string | null>
   clearRecovery: () => void
+  clearLinkNotice: () => void
 }
 
 const Ctx = createContext<AuthCtx | null>(null)
@@ -47,16 +76,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [loading, setLoading] = useState(true)
   const [recovery, setRecovery] = useState(false)
+  const [linkNotice, setLinkNotice] = useState<string | null>(null)
   const { settings } = useSettings()
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session)
-      setLoading(false)
-    })
+    // Listen first: opening a password link fires PASSWORD_RECOVERY
     const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
       setSession(s)
       if (event === 'PASSWORD_RECOVERY') setRecovery(true)
+    })
+    opening ??= openSession()
+    void opening.then(({ session: s, notice }) => {
+      setSession(s)
+      setLinkNotice(notice)
+      setLoading(false)
     })
     return () => sub.subscription.unsubscribe()
   }, [])
@@ -115,6 +148,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading,
       recovery,
       email: session?.user.email ?? null,
+      linkNotice,
       signIn: async (email, password) => {
         const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
         return error ? authMessage(error) : null
@@ -148,8 +182,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return error ? authMessage(error) : null
       },
       clearRecovery: () => setRecovery(false),
+      clearLinkNotice: () => setLinkNotice(null),
     }),
-    [session, loading, recovery],
+    [session, loading, recovery, linkNotice],
   )
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }
