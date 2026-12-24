@@ -7,12 +7,14 @@ import {
   checklistDone,
   deleteSleepLog,
   emptySleepLog,
+  estimateSleep,
   fetchSleepLog,
   fetchSleepLogs,
   fmtMinutes,
   saveSleepLog,
   summarize,
   timeInBed,
+  withTimes,
   type ChecklistKey,
   type SleepLog,
 } from '@/lib/sleep'
@@ -68,7 +70,7 @@ export function SleepPage() {
         const base = row ?? { ...emptySleepLog(date), wbtb: didSession ? true : null }
         // A tracked night that ended this morning fills in whichever times are still blank
         const fill = tracked && (!base.bed_time || !base.wake_time)
-        setLog(fill ? { ...base, bed_time: base.bed_time ?? tracked.bed, wake_time: base.wake_time ?? tracked.wake } : base)
+        setLog(fill ? withTimes(base, { bed_time: base.bed_time ?? tracked.bed, wake_time: base.wake_time ?? tracked.wake }) : base)
         setFromTracker(Boolean(fill))
         setSaved(row)
         setEditing(!row || Boolean(fill))
@@ -84,6 +86,10 @@ export function SleepPage() {
 
   function set<K extends keyof SleepLog>(key: K, value: SleepLog[K]) {
     setLog((l) => (l ? { ...l, [key]: value } : l))
+  }
+
+  function setTime(times: Partial<Pick<SleepLog, 'bed_time' | 'wake_time'>>) {
+    setLog((l) => (l ? withTimes(l, times) : l))
   }
 
   function toggleCheck(key: ChecklistKey) {
@@ -189,10 +195,10 @@ export function SleepPage() {
             <h2 className="font-semibold mb-4">The night</h2>
             <div className="grid grid-cols-2 gap-4">
               <Field label="Bed time">
-                <input type="time" className="input" value={log.bed_time ?? ''} onChange={(e) => set('bed_time', e.target.value || null)} />
+                <input type="time" className="input" value={log.bed_time ?? ''} onChange={(e) => setTime({ bed_time: e.target.value || null })} />
               </Field>
               <Field label="Wake-up time">
-                <input type="time" className="input" value={log.wake_time ?? ''} onChange={(e) => set('wake_time', e.target.value || null)} />
+                <input type="time" className="input" value={log.wake_time ?? ''} onChange={(e) => setTime({ wake_time: e.target.value || null })} />
               </Field>
             </div>
             {fromTracker && (
@@ -251,17 +257,17 @@ export function SleepPage() {
 
           <section className="card">
             <h2 className="font-semibold mb-4">How it went</h2>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+            <div className="grid grid-cols-2 gap-4">
               <Field label="Awakenings">
                 <NumberInput value={log.awakenings} max={50} onChange={(v) => set('awakenings', v)} placeholder="0" />
               </Field>
               <Field label="Total sleep (est.)">
                 <DurationInput value={log.total_sleep_min} onChange={(v) => set('total_sleep_min', v)} />
               </Field>
-              <Field label="Garmin REM">
-                <DurationInput value={log.rem_min} onChange={(v) => set('rem_min', v)} />
-              </Field>
             </div>
+            {log.total_sleep_min != null && log.total_sleep_min === estimateSleep(log.bed_time, log.wake_time) && (
+              <p className="text-xs text-muted mt-2">Sleep starts at 10 minutes less than your time in bed. Change it if you slept less.</p>
+            )}
             <Field label="Morning restedness" className="mt-4">
               <Segmented<string>
                 value={log.rested == null ? '' : String(log.rested)}
@@ -316,7 +322,6 @@ export function SleepPage() {
                     <span className="text-sm text-muted tabular-nums">{h.bed_time ?? '—'} → {h.wake_time ?? '—'}</span>
                     <span className="text-sm tabular-nums">{fmtMinutes(bed)}</span>
                     {h.rested != null && <span className="text-sm text-muted">rested {h.rested}/5</span>}
-                    {h.rem_min != null && <span className="text-sm text-muted">REM {fmtMinutes(h.rem_min)}</span>}
                     <span className="ml-auto flex items-center gap-1.5">
                       {h.alarm && <span className="chip"><AlarmClock size={11} /> alarm</span>}
                       {h.wbtb && <span className="chip">WBTB</span>}
@@ -342,7 +347,6 @@ function LoggedSummary({ log, onEdit }: { log: SleepLog; onEdit: () => void }) {
     { label: 'Bed → wake', value: `${log.bed_time ?? '—'} → ${log.wake_time ?? '—'}` },
     { label: 'Time in bed', value: fmtMinutes(inBed) },
     { label: 'Sleep (est.)', value: fmtMinutes(log.total_sleep_min) },
-    { label: 'Garmin REM', value: fmtMinutes(log.rem_min) },
     { label: 'Awakenings', value: log.awakenings == null ? '—' : String(log.awakenings) },
     { label: 'Rested', value: log.rested == null ? '—' : `${log.rested}/5 · ${RESTED_LABELS[log.rested]}` },
   ]
@@ -383,7 +387,7 @@ function LoggedSummary({ log, onEdit }: { log: SleepLog; onEdit: () => void }) {
 
 function fingerprint(l: SleepLog): string {
   return JSON.stringify([
-    l.bed_time, l.wake_time, l.alarm, l.wbtb, l.awakenings, l.total_sleep_min, l.rem_min, l.rested, l.notes,
+    l.bed_time, l.wake_time, l.alarm, l.wbtb, l.awakenings, l.total_sleep_min, l.rested, l.notes,
     SLEEP_CHECKLIST.map((c) => Boolean(l.checklist[c.key])),
   ])
 }

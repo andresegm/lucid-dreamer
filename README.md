@@ -16,7 +16,7 @@ React + Vite + Tailwind in `app/`. Supabase for Postgres, Auth, and an optional 
 - **Tag page** — span, lucidity, related tags, the dreams themselves
 - **Practice** — plan Wake Back To Bed nights and see how many you did, a suggested alarm time from your usual bedtime, a reality-check counter triggered by your own dream signs (from the last dream-sign scan when there is one, otherwise your most used tags), missed cues found in recent dreams, and lucidity counted per attempt
 - **Night session** — a dim red screen for the WBTB wake-up: recall a dream, pick the moment you could have noticed or one of your scanned dream signs, rehearse it (MILD), log the attempt; works offline
-- **Sleep** — bed and wake times, alarm, a daily sleep-hygiene checklist, WBTB, awakenings, restedness, Garmin REM, and how each kind of night lines up with recall and lucidity
+- **Sleep** — bed and wake times, alarm, a daily sleep-hygiene checklist, WBTB, awakenings, restedness, and how each kind of night lines up with recall and lucidity
 - **Stats** — Recall, Lucid (with an AI scan of your last 10–50 dreams for dream signs, once a day), Patterns (emotion radar, top tags, pairs)
 - **Learn** — lucid dreaming basics, sleep stages, recall, journaling, induction methods
 - **Tags** — rename, merge, color, tag every entry containing a word or phrase, and recurring words that aren’t tags yet

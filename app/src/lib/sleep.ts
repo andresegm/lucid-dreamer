@@ -20,6 +20,7 @@ export interface SleepLog {
   wbtb: boolean | null
   awakenings: number | null
   total_sleep_min: number | null
+  /** No longer asked for. Kept so earlier nights keep their value when edited, and in the backup. */
   rem_min: number | null
   rested: number | null
   checklist: Partial<Record<ChecklistKey, boolean>>
@@ -111,6 +112,22 @@ export function timeInBed(bed: string | null, wake: string | null): number | nul
   let diff = minutesOfDay(wake) - minutesOfDay(bed)
   if (diff <= 0) diff += 24 * 60
   return diff
+}
+
+/** Time in bed that usually isn't sleep: dropping off, and lying there before getting up. */
+const AWAKE_IN_BED_MIN = 10
+
+/** A starting guess for total sleep, for the user to correct. */
+export function estimateSleep(bed: string | null, wake: string | null): number | null {
+  const inBed = timeInBed(bed, wake)
+  return inBed == null ? null : Math.max(0, inBed - AWAKE_IN_BED_MIN)
+}
+
+/** The log with new times. The sleep estimate moves with them, unless the user put in their own number. */
+export function withTimes(log: SleepLog, times: Partial<Pick<SleepLog, 'bed_time' | 'wake_time'>>): SleepLog {
+  const next = { ...log, ...times }
+  const own = log.total_sleep_min != null && log.total_sleep_min !== estimateSleep(log.bed_time, log.wake_time)
+  return own ? next : { ...next, total_sleep_min: estimateSleep(next.bed_time, next.wake_time) }
 }
 
 export function fmtMinutes(min: number | null | undefined): string {
