@@ -14,7 +14,7 @@ const SIGNUP = '/login?mode=signup'
 
 /** The dream the page follows. The moments in it are found by the same code the app uses. */
 const DREAM = 'I was back at my old school, late for an exam nobody had told me about. My grandfather, who died years ago, was handing out the papers. I looked for my desk. The light switch by the door did nothing, which was weird. I sat down and wrote my name anyway. I remember thinking this can’t be real. Then the bell rang.'
-const MOMENTS = nearMissesIn(DREAM, 3)
+const MOMENTS = nearMissesIn(DREAM, 5)
 
 const SIGNS: { name: string; category: SignCategory; count: number; cue: string }[] = [
   { name: 'Lights that won’t work', category: 'action', count: 6, cue: 'When a switch does nothing, I’ll check whether I’m dreaming.' },
