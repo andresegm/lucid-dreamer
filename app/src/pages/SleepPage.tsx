@@ -266,7 +266,7 @@ export function SleepPage() {
               </Field>
             </div>
             {log.total_sleep_min != null && log.total_sleep_min === estimateSleep(log.bed_time, log.wake_time) && (
-              <p className="text-xs text-muted mt-2">Sleep starts at 10 minutes less than your time in bed. Change it if you slept less.</p>
+              <p className="text-xs text-muted mt-2">Sleep starts at 10 minutes less than your time in bed. Change it if you slept more or less.</p>
             )}
             <Field label="Morning restedness" className="mt-4">
               <Segmented<string>
