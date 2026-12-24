@@ -135,10 +135,10 @@ export function LandingPage() {
               <ul className="text-sm text-muted mt-2 mb-5 grid gap-1.5 list-disc pl-5">
                 <li>Regular dream-sign scans</li>
                 <li>More voice recording</li>
-                <li>The full practice plan, night sessions and advanced stats</li>
+                <li>Night sessions and the full practice plan</li>
               </ul>
               <PlusInterest source="landing" />
-              <p className="text-xs text-muted mt-3">Writing, tags, search, privacy and export would stay free.</p>
+              <p className="text-xs text-muted mt-3">Writing, tags, search, stats, privacy, import and export would stay free.</p>
             </div>
           </div>
         </section>

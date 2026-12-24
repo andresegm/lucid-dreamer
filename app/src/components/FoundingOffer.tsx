@@ -4,7 +4,7 @@ import { supabase } from '@/lib/supabase'
 
 /** Keep in sync with founding_status() in supabase/founding.sql */
 const FOUNDING_PLACES = 24
-const KEEPS = 'night sessions, the full practice plan and advanced stats'
+const KEEPS = 'night sessions and the full practice plan'
 
 /** The promise to the first accounts. Shown only once the database confirms a place is held or still open. */
 export function FoundingOffer() {

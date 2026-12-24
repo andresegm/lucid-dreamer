@@ -24,7 +24,7 @@ React + Vite + Tailwind in `app/`. Supabase for Postgres, Auth, and an optional 
 - **Settings** — appearance (synced to your profile), auto-tag, auto-lock, locked tags and hidden text with one privacy passcode, calendar reminders (morning, bedtime, optional reality-check nudges and a WBTB alert), emotion-scan beta, export
 - **Import** — an old journal from a Word document, notes (.txt, .md or pasted), a spreadsheet (.csv), another app’s .json, or a Lucid export. Each entry needs to start with its full date; the page shows what it found, and asks when 03/04 could be read two ways, before anything is saved. Files are read on the device
 - **Privacy** — `/privacy` says what is stored and who handles it. Update `PrivacyPage.tsx` when that changes. Its form saves messages to `contact_messages`
-- **Lucid Plus interest** — the public page and Settings collect emails from people who would pay for a Plus plan. Nothing is sold yet. The first 24 confirmed accounts are promised night sessions, the full practice plan and advanced stats free for life: `founding_status()` says who has a place, and the offer disappears when they’re gone
+- **Lucid Plus interest** — the public page and Settings collect emails from people who would pay for a Plus plan. Nothing is sold yet. The first 24 confirmed accounts are promised night sessions and the full practice plan free for life; stats stay free for everyone: `founding_status()` says who has a place, and the offer disappears when they’re gone
 
 ## Run locally
 
