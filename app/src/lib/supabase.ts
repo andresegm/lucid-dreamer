@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import { reportingFetch } from './requestReport'
 import { sessionStore } from './sessionStore'
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
@@ -13,5 +14,8 @@ export const configError: string | null = !url
 export const supabase: SupabaseClient = createClient(
   url ?? 'https://placeholder.supabase.co',
   anonKey ?? 'placeholder',
-  { auth: { storage: sessionStore(), persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' } },
+  {
+    auth: { storage: sessionStore(), persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' },
+    global: { fetch: reportingFetch(anonKey) },
+  },
 )

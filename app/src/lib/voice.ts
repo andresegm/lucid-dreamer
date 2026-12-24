@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { reportingFetch } from './requestReport'
 
 /** Hard cap so a forgotten Record tap cannot run all day. ~5 min ≈ $0.03. */
 export const MAX_RECORD_MS = 5 * 60 * 1000
@@ -47,7 +48,7 @@ export async function transcribeBlob(blob: Blob): Promise<{ text: string; remain
   const fd = new FormData()
   fd.append('audio', blob, `dream.${ext}`)
 
-  const r = await fetch(`${url}/functions/v1/transcribe`, {
+  const r = await reportingFetch()(`${url}/functions/v1/transcribe`, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${session.access_token}`,

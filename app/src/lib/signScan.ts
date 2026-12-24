@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { reportingFetch } from './requestReport'
 
 /** Keep in sync with claim_sign_scan() in supabase/dream-signs.sql */
 export const SIGN_SCAN_DAILY_LIMIT = 1
@@ -75,7 +76,7 @@ export async function runSignScan(limit: SignScanSize): Promise<SignScan> {
   const anon = import.meta.env.VITE_SUPABASE_ANON_KEY
   if (!url || !anon) throw new Error('App is not configured.')
 
-  const r = await fetch(`${url}/functions/v1/dream-signs`, {
+  const r = await reportingFetch()(`${url}/functions/v1/dream-signs`, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${session.access_token}`,
