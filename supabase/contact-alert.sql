@@ -5,7 +5,7 @@
 --   resend_api_key     a Resend key with sending access only
 --   contact_alert_to   the address to alert
 
-create extension if not exists pg_net;
+create extension if not exists pg_net with schema extensions;
 
 create or replace function public.alert_contact_message()
 returns trigger
