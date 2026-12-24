@@ -264,6 +264,7 @@ input[type="date"].input, input[type="time"].input { color-scheme: dark; }
 /* ---------- Landing page ---------- */
 @layer components {
 .tell {
+  background: none;
   color: var(--text); text-decoration: underline; text-decoration-color: var(--lucid);
   text-decoration-thickness: 2px; text-underline-offset: 5px;
 }

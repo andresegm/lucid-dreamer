@@ -11,7 +11,8 @@ import { excerpt, fmtDate, lucidityClass, lucidityLabel, tagChipStyle, wordCount
 import { EmptyState, ErrorBox, Modal, Skeleton } from '@/components/ui'
 import { concealHidden, readableText, type HiddenParts } from '@/lib/hidden'
 import { useHiddenParts, usePrivacy } from '@/lib/privacy'
-import { HiddenText, HiddenToggle, useHoldToShow } from '@/components/HiddenText'
+import { DreamText } from '@/components/DreamText'
+import { HiddenToggle, useHoldToShow } from '@/components/HiddenText'
 
 /** Hidden parts are copied only while they are shown. */
 function dreamShareText(dream: Dream, parts: HiddenParts | null): string {
@@ -140,9 +141,6 @@ export function DreamDetailPage() {
     )
 
   const isNote = dream.entry_type === 'note'
-  // Hidden parts are simply not there unless shown
-  const paragraphs = (hiddenParts ? dream.description : concealHidden(dream.description)).split(/\n{2,}/).filter((p) => p.trim())
-
   return (
     <div className="max-w-3xl min-w-0 fade-in">
       <div className="flex items-center justify-between gap-2 mb-5 min-w-0">
@@ -207,7 +205,7 @@ export function DreamDetailPage() {
       )}
 
       <article className="card mt-5 prose-dream min-w-0 max-w-full overflow-hidden" style={{ padding: 'calc(var(--card-pad) * 1.4)' }}>
-        {paragraphs.length ? paragraphs.map((p, i) => <p key={i}>{hiddenParts ? <HiddenText text={p} parts={hiddenParts} /> : p}</p>) : <p className="text-faint italic">No description.</p>}
+        <DreamText key={dream.id} dream={dream} parts={hiddenParts} />
       </article>
 
       {captured && (

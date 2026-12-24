@@ -49,23 +49,35 @@ function clip(sentence: string): string {
   return s.length > MAX_LEN ? s.slice(0, MAX_LEN).trimEnd() + '…' : s
 }
 
-/** Up to `limit` moments from one dream's text, strongest first, in reading order among equals. */
-export function nearMissesIn(text: string, limit = 3): NearMiss[] {
-  const found: (NearMiss & { weight: number; at: number })[] = []
-  let at = 0
-  // A hidden part is never quoted back as a cue
-  for (const m of concealHidden(text).matchAll(/[^.!?\n]+[.!?]*/g)) {
+/** Where a moment sits in the text it was found in. */
+export interface NearMissSpan { kind: NearMissKind; label: string; weight: number; start: number; end: number }
+
+/** Every such sentence with its place in `text`, in reading order. Pass text a reader may see: hidden parts already left out. */
+export function nearMissSpans(text: string): NearMissSpan[] {
+  const found: NearMissSpan[] = []
+  for (const m of text.matchAll(/[^.!?\n]+[.!?]*/g)) {
     const sentence = m[0].trim()
     if (sentence.length < 8) continue
     // Phones type ’ where the rules have '
     const straight = sentence.replace(/’/g, "'")
     const rule = RULES.find((r) => r.pattern.test(straight))
-    if (rule) found.push({ kind: rule.kind, label: rule.label, text: clip(sentence), weight: rule.weight, at: at++ })
+    if (!rule) continue
+    const start = m.index + m[0].indexOf(sentence)
+    found.push({ kind: rule.kind, label: rule.label, weight: rule.weight, start, end: start + sentence.length })
   }
   return found
-    .sort((a, b) => b.weight - a.weight || a.at - b.at)
-    .slice(0, limit)
-    .map(({ kind, label, text: t }) => ({ kind, label, text: t }))
+}
+
+/** The `limit` strongest, strongest first, in reading order among equals. */
+export function strongest<T extends { weight: number }>(spans: T[], limit: number): T[] {
+  return [...spans].sort((a, b) => b.weight - a.weight).slice(0, limit)
+}
+
+/** Up to `limit` moments from one dream's text, strongest first, in reading order among equals. */
+export function nearMissesIn(text: string, limit = 3): NearMiss[] {
+  // A hidden part is never quoted back as a cue
+  const seen = concealHidden(text)
+  return strongest(nearMissSpans(seen), limit).map(({ kind, label, start, end }) => ({ kind, label, text: clip(seen.slice(start, end)) }))
 }
 
 export interface DreamNearMisses<T> { dream: T; moments: NearMiss[] }
