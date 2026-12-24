@@ -257,7 +257,7 @@ function ImportDemo() {
     <section id="import" className="landing-anchor max-w-6xl mx-auto px-5 py-20">
       <h2 className="landing-h2 max-w-2xl">Already have years of dreams? Bring them all at once.</h2>
       <p className="text-muted mt-4 leading-relaxed max-w-2xl">
-        Paste your notes, or choose a Word document, a spreadsheet or another app’s export. If each dream starts with its date, Lucid splits them for you and shows what it found before saving. With a few dozen dreams in, you can look for your signs on day one.
+        Paste your notes, or choose a Word document, a spreadsheet saved as CSV or another app’s export. If each dream starts with its date, Lucid splits them for you and shows what it found before saving. With a few dozen dreams in, you can look for your signs on day one.
       </p>
       <div className="grid lg:grid-cols-2 gap-4 lg:gap-6 mt-8 items-start">
         <div className="min-w-0">

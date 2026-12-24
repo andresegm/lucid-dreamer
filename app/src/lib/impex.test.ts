@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { deflateRawSync } from 'node:zlib'
 import { parseJournal } from './impex'
-import { decode, docxText } from './journalFile'
+import { decode, docxText, readJournalFile } from './journalFile'
 
 const txt = (s: string, order?: 'mdy' | 'dmy', fallback: 'mdy' | 'dmy' = 'mdy') => parseJournal('journal.txt', s, order, fallback)
 const dates = (s: string, fallback: 'mdy' | 'dmy' = 'mdy') => txt(s, undefined, fallback).rows.map((r) => r.date)
@@ -70,6 +70,12 @@ describe('files from other apps', () => {
     expect(parseJournal('d.csv', '2020-01-02,A long walk').rows[0]).toMatchObject({ date: '2020-01-02', description: 'A long walk' })
   })
 
+  it('reads cells pasted from a spreadsheet, line breaks and all', () => {
+    const { rows } = parseJournal('', 'Date\tTitle\tDream\n3/14/2021\tStairs\t"Up, and up.\n\nThen ""down""."\n2021-03-20\tSea\tFlat water')
+    expect(rows.map((r) => [r.date, r.title, r.description])).toEqual([['2021-03-14', 'Stairs', 'Up, and up.\n\nThen "down".'], ['2021-03-20', 'Sea', 'Flat water']])
+    expect(parseJournal('', '3/14/2021\tStairs\tUp and up\n3/20/2021\tSea\tFlat water').rows.map((r) => r.date)).toEqual(['2021-03-14', '2021-03-20'])
+  })
+
   it('reads a JSON journal with timestamps, using the day where it was written', () => {
     const json = JSON.stringify({ metadata: {}, entries: [{ creationDate: '2021-03-05T03:30:00Z', timeZone: 'America/New_York', text: '# Stairs\n\nThey never ended\\.', tags: ['stairs'], starred: true }] })
     expect(parseJournal('Journal.json', json).rows[0]).toMatchObject({ date: '2021-03-04', title: 'Stairs', description: 'They never ended.', tagNames: ['stairs'], favorite: true })
@@ -113,6 +119,10 @@ function zip(name: string, body: string): Uint8Array {
 }
 
 describe('reading the file', () => {
+  it('says what to do with an Excel file', async () => {
+    await expect(readJournalFile(new File(['PK'], 'Dreams 2020.XLSX'))).rejects.toThrow('.xlsx files can’t be read here. Save it as .csv')
+  })
+
   it('takes the paragraphs out of a Word document', async () => {
     const xml = '<w:document><w:body><w:p><w:r><w:t>March 4, 2021</w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">Tom &amp; </w:t></w:r><w:r><w:t>I flew.</w:t></w:r></w:p></w:body></w:document>'
     const text = await docxText(zip('word/document.xml', xml))

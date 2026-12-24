@@ -102,7 +102,7 @@ export function ImportPage() {
 
   return (
     <div className="max-w-2xl fade-in">
-      <PageHeader title="Import a journal" subtitle="From a notes app, a Word document, a spreadsheet, another app’s export, or a Lucid backup. Nothing is added until you’ve seen what was found." />
+      <PageHeader title="Import a journal" subtitle="From a notes app, a Word document, a spreadsheet saved as .csv, another app’s export, or a Lucid backup. Nothing is added until you’ve seen what was found." />
 
       <section className="card mb-4">
         {file ? (
@@ -116,7 +116,7 @@ export function ImportPage() {
               {reading ? <Spinner /> : <Upload size={16} />} Choose a file
               <input
                 type="file"
-                accept=".docx,.txt,.md,.csv,.tsv,.json,text/plain,text/csv,application/json"
+                accept=".docx,.txt,.md,.csv,.tsv,.json,.xlsx,.xls,.ods,.numbers,text/plain,text/csv,application/json"
                 className="sr-only"
                 disabled={reading || busy}
                 onChange={(e) => {

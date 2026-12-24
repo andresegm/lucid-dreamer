@@ -236,7 +236,7 @@ export function SettingsPage() {
 
       <section className="card mb-4">
         <h2 className="font-semibold mb-1">Import</h2>
-        <p className="text-xs text-muted mb-4">Bring in an old journal from a notes app, a Word document, or a spreadsheet, or restore a Lucid export. You see what was found before anything is added.</p>
+        <p className="text-xs text-muted mb-4">Bring in an old journal from a notes app, a Word document, or a spreadsheet saved as .csv, or restore a Lucid export. You see what was found before anything is added.</p>
         <Link to="/import" className="btn inline-flex"><Upload size={16} /> Import a journal</Link>
       </section>
 

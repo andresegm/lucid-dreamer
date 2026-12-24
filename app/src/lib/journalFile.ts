@@ -7,6 +7,9 @@ export async function readJournalFile(file: File): Promise<string> {
   const bytes = new Uint8Array(await file.arrayBuffer())
   const name = file.name.toLowerCase()
   if (name.endsWith('.docx')) return docxText(bytes)
+  if (/\.(xlsx?|xlsm|xlsb|ods|numbers)$/.test(name)) {
+    throw new Error(`${name.slice(name.lastIndexOf('.'))} files can’t be read here. Save it as .csv and choose that, or copy the cells and paste them below.`)
+  }
   if (/\.(pdf|doc|rtf|rtfd|odt|pages|zip)$/.test(name)) {
     throw new Error(`${name.slice(name.lastIndexOf('.'))} files can’t be read here. Open it, copy everything, and paste it below.`)
   }
