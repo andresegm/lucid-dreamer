@@ -76,7 +76,8 @@ export function PrivacyPage() {
         <List>
           <li><B>One dream:</B> delete it in the app and it is removed from the database.</li>
           <li><B>A copy of your journal:</B> Settings → Export. Unlock tags and show hidden text first to include them.</li>
-          <li><B>Your whole account, or your email on the Plus list:</B> <a className={LINK} href="#contact">ask below</a>, and it will be deleted along with everything attached to it.</li>
+          <li><B>Your whole account:</B> Settings → Delete account. Your journal, your account, your email on the Plus list and any messages you sent us are erased straight away.</li>
+          <li><B>If you can’t sign in, or are only on the Plus list:</B> <a className={LINK} href="#contact">ask below</a>, and it will be deleted for you.</li>
         </List>
         <p>Otherwise it’s kept for as long as you have an account.</p>
       </Part>
@@ -96,7 +97,7 @@ export function PrivacyPage() {
       </Part>
 
       <Part title="Contact" id="contact">
-        <p>Ask a question, report a problem, or have your data removed. To have an account deleted, sign in first if you can, so we know the request is yours.</p>
+        <p>Ask a question, report a problem, or have your data removed. If it’s about your account, sign in first if you can, so we know the message is yours.</p>
         <ContactForm email={email ?? ''} />
       </Part>
     </main>

@@ -9,6 +9,7 @@ import { hasHidden, readableText } from '@/lib/hidden'
 import { usePrivacy } from '@/lib/privacy'
 import type { SortOrder } from '@/lib/types'
 import { Field, PageHeader, Segmented, Spinner, Switch } from '@/components/ui'
+import { DeleteAccount } from '@/components/DeleteAccount'
 import { EmotionScan } from '@/components/EmotionScan'
 import { FoundingOffer } from '@/components/FoundingOffer'
 import { PLUS_PITCH, PlusInterest } from '@/components/PlusInterest'
@@ -250,6 +251,8 @@ export function SettingsPage() {
         <h2 className="font-semibold mb-1">Help</h2>
         <p className="text-xs text-muted">Something broken or confusing? <Link to="/privacy#contact" className="underline underline-offset-2 hover:text-fg">Send a message</Link></p>
       </section>
+
+      <DeleteAccount />
 
       <div className="flex flex-wrap justify-between gap-2">
         <button className="btn btn-ghost" onClick={reset}><RotateCcw size={16} /> Reset appearance</button>

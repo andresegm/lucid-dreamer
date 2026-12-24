@@ -43,7 +43,7 @@ npm run dev                 # http://localhost:5173
 
 The live project already has tables, RLS, and Auth. Only do this for a **new** Supabase project.
 
-1. Run in the SQL Editor, in order: `per-user.sql`, `lockdown.sql`, `profiles.sql`, `voice.sql`, `hardening.sql`, `sleep.sql`, `tag-lock.sql`, `practice.sql`, `dream-signs.sql`, `hidden-text.sql`, `plus-interest.sql`, `contact.sql`, `founding.sql`
+1. Run in the SQL Editor, in order: `per-user.sql`, `lockdown.sql`, `profiles.sql`, `voice.sql`, `hardening.sql`, `sleep.sql`, `tag-lock.sql`, `practice.sql`, `dream-signs.sql`, `hidden-text.sql`, `plus-interest.sql`, `contact.sql`, `founding.sql`, `delete-account.sql`, and optionally `contact-alert.sql`
 2. **Authentication → Email** — enable Email, Confirm email, and signup
 3. **URL Configuration** — Site URL and redirects = your app origin
 4. Deploy `app/` as a static SPA (Vercel: root `app`, `npm run build`, output `dist`) with the two `VITE_*` variables (plus optional `VITE_SENTRY_DSN` for error reports)
@@ -71,7 +71,7 @@ RLS on every table; each row is limited to `auth.uid()`.
 - `profiles` — settings and Stats filters
 - `dream_hidden` — hidden parts of a dream (dream, part number, text). The dream's text keeps a `⟦hidden N⟧` marker where each part was (an invisible character in the editor while hidden text isn't shown); the app reads this table only while hidden text is shown, to save, or to undo a delete. Until `hidden-text.sql` is run, Hide explains that it needs it and changes nothing
 - `plus_interest` — emails left for Lucid Plus. Written only by `join_plus_interest()`; read it in the Supabase Table Editor. Until `plus-interest.sql` is run, the form says the email wasn’t saved
-- `contact_messages` — messages from the privacy page, with the sender’s account if signed in. Written only by `send_contact_message()`; read them in the Supabase Table Editor
+- `contact_messages` — messages from the privacy page, with the sender’s account if signed in. Written only by `send_contact_message()`; read them in the Supabase Table Editor. With `contact-alert.sql` and its two Vault secrets, each one emails you a note without the message in it, up to ten a day
 - `practice_days` — one row per day: reality checks counted, and the night session done for that morning (cue, dream used). Until `practice.sql` is run, these stay on the device and upload once the table exists
 - `voice_daily` — recordings used today (UTC), incremented only by `claim_voice_use()`
 - `dream_sign_scans` — the day of the last dream-sign scan and its result, written only by the `dream-signs` function

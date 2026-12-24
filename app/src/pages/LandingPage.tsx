@@ -1,6 +1,7 @@
 import { useDeferredValue, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { AlarmClock, BedDouble, Eye, EyeOff, GraduationCap, Mic, Moon, Tags, WifiOff } from 'lucide-react'
+import { justDeleted } from '@/lib/account'
 import { nearMissesIn } from '@/lib/nearMiss'
 import { parseJournal, type JournalImport } from '@/lib/impex'
 import type { DateOrder } from '@/lib/journalDates'
@@ -60,6 +61,11 @@ export function LandingPage() {
       </header>
 
       <main className="relative z-10">
+        {justDeleted && (
+          <div className="max-w-6xl mx-auto px-5 pt-2">
+            <p className="card text-sm" role="status">Your account and everything in it has been deleted.</p>
+          </div>
+        )}
         <section className="max-w-6xl mx-auto px-5 pt-8 sm:pt-16 pb-20 grid lg:grid-cols-[1.05fr_1fr] gap-10 lg:gap-16 items-center">
           <div>
             <h1 className="text-[2.6rem] sm:text-6xl font-semibold tracking-tight leading-[1.05] text-balance">
