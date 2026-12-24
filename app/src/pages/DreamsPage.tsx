@@ -129,9 +129,8 @@ export function DreamsPage() {
               </button>
             )}
             <Link to="/tags" className="btn" aria-label="Tags" title="Tags"><Tags size={16} /> <span className="hidden sm:inline">Tags</span></Link>
-            {/* The phone's + button already opens Write now; this one is the full form, so it says so */}
             <button className="btn btn-primary" onClick={() => navigate('/new')} title="New dream with every field">
-              <Plus size={16} /> <span className="sm:hidden">Full form</span><span className="hidden sm:inline">New dream</span>
+              <Plus size={16} /> New dream
             </button>
           </div>
         }

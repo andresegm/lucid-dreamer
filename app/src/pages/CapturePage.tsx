@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowLeft, Sparkles } from 'lucide-react'
+import { ArrowLeft, ChevronRight, ListPlus, Sparkles } from 'lucide-react'
 import { fetchTags } from '@/lib/api'
 import { saveNewDream } from '@/lib/outbox'
 import { showToast } from '@/lib/toast'
@@ -166,14 +166,9 @@ export function CapturePage() {
 
   return (
     <div className="max-w-3xl fade-in" style={{ paddingBottom: WRITE_TRAY_RESERVE }}>
-      <div className="flex items-center justify-between gap-2 mb-4">
-        <button type="button" className="btn btn-ghost -ml-2" onClick={() => navigate(-1)}>
-          <ArrowLeft size={16} /> Back
-        </button>
-        <button type="button" className="btn btn-ghost text-sm" onClick={toFullForm}>
-          Full form
-        </button>
-      </div>
+      <button type="button" className="btn btn-ghost -ml-2 mb-4" onClick={() => navigate(-1)}>
+        <ArrowLeft size={16} /> Back
+      </button>
 
       <h1 className="text-2xl font-semibold tracking-tight w-fit" {...hold}>Write it down</h1>
       <p className="text-sm text-muted mt-1 mb-4">Don’t organize. Just dump everything you remember. Tags can wait.</p>
@@ -234,6 +229,17 @@ export function CapturePage() {
       <HiddenPartsPanel text={text} local={hidden} saved={null} onChange={setTextState} />
 
       {error && <div className="card text-sm text-danger mt-3">{error}</div>}
+
+      <button type="button" className="card card-hover w-full text-left flex items-center gap-3 mt-3" style={{ padding: '.75rem 1rem' }} onClick={toFullForm}>
+        <ListPlus size={18} className="text-accent shrink-0" aria-hidden />
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-medium">Add more details</span>
+          <span className="block text-xs text-muted mt-0.5">
+            Title, your own tags, how you became lucid.{text.trim() ? ' What you wrote comes with you.' : ''}
+          </span>
+        </span>
+        <ChevronRight size={16} className="text-faint shrink-0" aria-hidden />
+      </button>
 
       <WriteTray
         onSave={() => void save()}
