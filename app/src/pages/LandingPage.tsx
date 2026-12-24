@@ -161,6 +161,7 @@ export function LandingPage() {
 
       <footer className="relative z-10 max-w-6xl mx-auto px-5 pb-10 text-sm text-muted flex gap-5">
         <Link to="/privacy" className="hover:text-fg">Privacy</Link>
+        <Link to="/privacy#contact" className="hover:text-fg">Contact</Link>
         <Link to="/login" className="hover:text-fg">Sign in</Link>
       </footer>
     </div>

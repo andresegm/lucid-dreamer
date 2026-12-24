@@ -246,6 +246,11 @@ export function SettingsPage() {
         <PlusInterest source="settings" email={email ?? ''} />
       </section>
 
+      <section className="card mb-4">
+        <h2 className="font-semibold mb-1">Help</h2>
+        <p className="text-xs text-muted">Something broken or confusing? <Link to="/privacy#contact" className="underline underline-offset-2 hover:text-fg">Send a message</Link></p>
+      </section>
+
       <div className="flex flex-wrap justify-between gap-2">
         <button className="btn btn-ghost" onClick={reset}><RotateCcw size={16} /> Reset appearance</button>
         <button className="btn" onClick={() => void signOut()}><LogOut size={16} /> Sign out</button>

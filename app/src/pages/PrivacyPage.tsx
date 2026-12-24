@@ -1,17 +1,21 @@
 import { useEffect, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '@/lib/auth'
 import { ContactForm } from '@/components/ContactForm'
 
 /** Change this date whenever the text below changes. */
-const UPDATED = 'December 23, 2026'
+const UPDATED = 'December 24, 2026'
 
 const LINK = 'text-fg underline decoration-[var(--accent)] underline-offset-2'
 
 /** What the app stores and who else handles it. Keep in step with supabase/, lib/monitoring.ts and main.tsx. */
 export function PrivacyPage() {
   const { email } = useAuth()
-  useEffect(() => { window.scrollTo(0, 0) }, [])
+  const { hash } = useLocation()
+  useEffect(() => {
+    if (hash === '#contact') document.getElementById('contact')?.scrollIntoView()
+    else window.scrollTo(0, 0)
+  }, [hash])
   return (
     <main className="max-w-2xl mx-auto px-5 pb-24" style={{ paddingTop: 'max(2rem, calc(env(safe-area-inset-top, 0px) + 1rem))' }}>
       <Link to="/" className="text-sm text-muted hover:text-fg">← Back to Lucid</Link>
@@ -54,7 +58,8 @@ export function PrivacyPage() {
 
       <Part title="Other companies involved">
         <List>
-          <li><B>Supabase</B> stores accounts and journals, in the United States, and sends account emails.</li>
+          <li><B>Supabase</B> stores accounts and journals, in the United States.</li>
+          <li><B>Resend</B> sends account emails, such as the one that confirms your address. It keeps your email address and those messages for 30 days, in the United States. Your dreams are never in them, and Lucid doesn’t track whether you open them.</li>
           <li><B>Vercel</B> hosts the site, and counts visits and page speed: the page address, and the kind of device and browser.</li>
           <li><B>Sentry</B> receives a report when something breaks. Search terms, account details and database rows are stripped out first.</li>
         </List>
@@ -90,8 +95,8 @@ export function PrivacyPage() {
         <p>If this page changes, the date at the top changes with it.</p>
       </Part>
 
-      <Part title="Ask, or have data removed" id="contact">
-        <p>To have an account deleted, sign in first if you can, so we know the request is yours.</p>
+      <Part title="Contact" id="contact">
+        <p>Ask a question, report a problem, or have your data removed. To have an account deleted, sign in first if you can, so we know the request is yours.</p>
         <ContactForm email={email ?? ''} />
       </Part>
     </main>
