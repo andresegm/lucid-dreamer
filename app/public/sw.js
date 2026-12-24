@@ -28,7 +28,8 @@ self.addEventListener('fetch', (event) => {
   if (req.mode === 'navigate') {
     event.respondWith(
       fetch(req)
-        .then((res) => (res.ok ? res : serveAppShell()))
+        // A redirect (the site moved to another address) arrives as an opaque response that is never `ok`: let it through.
+        .then((res) => (res.ok || res.type === 'opaqueredirect' ? res : serveAppShell()))
         .catch(() => serveAppShell()),
     )
     return

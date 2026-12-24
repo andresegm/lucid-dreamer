@@ -2,7 +2,7 @@
 
 A private dream journal. Write the night down before it fades, tag what returns, and watch recall — and lucidity — over time.
 
-**Use it:** [lucid-dreamer.vercel.app](https://lucid-dreamer.vercel.app)
+**Use it:** [lucid-dreamer.app](https://lucid-dreamer.app)
 
 Sign up with email, confirm the address, and you only ever see your own dreams. Visitors who are not signed in land on a public page; signed-in users get a home dashboard.
 
