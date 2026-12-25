@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Lock, Mail, Moon } from 'lucide-react'
 import { useAuth } from '@/lib/auth'
+import { emailProblem } from '@/lib/emailCheck'
 import { Segmented, Spinner } from '@/components/ui'
 
 type Mode = 'signin' | 'signup' | 'forgot' | 'check-email'
@@ -38,7 +39,8 @@ export function LoginPage() {
     }
 
     const trimmed = email.trim()
-    if (!trimmed || !trimmed.includes('@')) { setError('Enter a valid email.'); setBusy(false); return }
+    const problem = emailProblem(trimmed)
+    if (problem) { setError(problem); setBusy(false); return }
 
     if (mode === 'forgot') {
       const err = await requestReset(trimmed)

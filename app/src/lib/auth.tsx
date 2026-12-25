@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
+import { authMessage } from './authMessage'
 import { supabase } from './supabase'
 import { LINK_NOTICE, readEmailLink } from './emailLink'
 import { useSettings } from './settings'
@@ -41,16 +42,6 @@ function writeActive(at: number | null) {
     if (at == null) localStorage.removeItem(ACTIVE_KEY)
     else localStorage.setItem(ACTIVE_KEY, String(at))
   } catch { /* private mode */ }
-}
-
-export function authMessage(error: { message: string }): string {
-  const m = error.message
-  if (/invalid login credentials/i.test(m)) return 'Wrong email or password.'
-  if (/email not confirmed/i.test(m)) return 'Confirm your email first — check your inbox for the link.'
-  if (/user already registered/i.test(m)) return 'That email already has an account. Sign in instead.'
-  if (/password/i.test(m) && /least|characters|weak/i.test(m)) return 'Password must be at least 6 characters.'
-  if (/rate limit/i.test(m)) return 'Too many tries. Wait a minute and try again.'
-  return m
 }
 
 interface AuthCtx {
@@ -159,7 +150,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           password,
           options: { emailRedirectTo: redirectTo() },
         })
-        if (error) return authMessage(error)
+        if (error) return authMessage(error, true)
         if (data.user && !data.session) return 'check-email'
         return null
       },
@@ -169,7 +160,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       requestReset: async (email) => {
         const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: redirectTo() })
-        return error ? authMessage(error) : null
+        return error ? authMessage(error, true) : null
       },
       updatePassword: async (password) => {
         const { error } = await supabase.auth.updateUser({ password })
@@ -179,7 +170,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       resendSignup: async (email) => {
         const { error } = await supabase.auth.resend({ type: 'signup', email: email.trim(), options: { emailRedirectTo: redirectTo() } })
-        return error ? authMessage(error) : null
+        return error ? authMessage(error, true) : null
       },
       clearRecovery: () => setRecovery(false),
       clearLinkNotice: () => setLinkNotice(null),
