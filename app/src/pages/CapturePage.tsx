@@ -173,17 +173,21 @@ export function CapturePage() {
       <h1 className="text-2xl font-semibold tracking-tight w-fit" {...hold}>Write it down</h1>
       <p className="text-sm text-muted mt-1 mb-4">Don’t organize. Just dump everything you remember. Tags can wait.</p>
 
-      <div className="flex flex-wrap items-center gap-3 mb-4">
-        <label className="flex items-center gap-2 text-sm text-muted">
-          Date
-          <input type="date" className="input py-1.5 w-auto" value={date} max={dreamDate > todayISO() ? dreamDate : todayISO()} onChange={(e) => setDate(e.target.value)} />
-        </label>
-        <UseToday date={date} onClick={() => setDate(todayISO())} />
-        <span className="ml-auto text-xs text-faint tabular-nums">{words} words</span>
-      </div>
+      <GrowingTextarea
+        ref={ta}
+        value={editorText(text)}
+        onChange={(v) => setText(toStored(v))}
+        placeholder="I was in…"
+        onKeyDown={onKey}
+        onFocus={() => setFieldFocused(true)}
+        onBlur={() => setFieldFocused(false)}
+        minPx={160}
+        maxPx={320}
+      />
+      <HiddenPartsPanel text={text} local={hidden} saved={null} onChange={setTextState} />
 
       {/* One tap here, or a lucid morning saved in a hurry is counted as non-lucid everywhere */}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-4">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mt-4 mb-4">
         <div className="flex items-center gap-2">
           <span className="text-sm text-muted">Lucid?</span>
           <Segmented<Lucidity>
@@ -196,6 +200,15 @@ export function CapturePage() {
           <input type="checkbox" className="h-4 w-4 accent-[var(--accent)]" checked={wbtb} onChange={(e) => setWbtb(e.target.checked)} />
           After WBTB
         </label>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-3 mb-4">
+        <label className="flex items-center gap-2 text-sm text-muted">
+          Date
+          <input type="date" className="input py-1.5 w-auto" value={date} max={dreamDate > todayISO() ? dreamDate : todayISO()} onChange={(e) => setDate(e.target.value)} />
+        </label>
+        <UseToday date={date} onClick={() => setDate(todayISO())} />
+        <span className="ml-auto text-xs text-faint tabular-nums">{words} words</span>
       </div>
 
       <div className="mb-3">
@@ -214,19 +227,6 @@ export function CapturePage() {
           ))}
         </div>
       )}
-
-      <GrowingTextarea
-        ref={ta}
-        value={editorText(text)}
-        onChange={(v) => setText(toStored(v))}
-        placeholder="I was in…"
-        onKeyDown={onKey}
-        onFocus={() => setFieldFocused(true)}
-        onBlur={() => setFieldFocused(false)}
-        minPx={160}
-        maxPx={320}
-      />
-      <HiddenPartsPanel text={text} local={hidden} saved={null} onChange={setTextState} />
 
       {error && <div className="card text-sm text-danger mt-3">{error}</div>}
 

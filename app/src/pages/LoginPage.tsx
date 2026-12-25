@@ -84,7 +84,7 @@ export function LoginPage() {
       : mode === 'forgot'
         ? 'We’ll send a reset link if that email has an account.'
         : mode === 'check-email'
-          ? `Open the link we sent to ${email || sessionEmail || 'your email'} to continue.`
+          ? `Open the link we sent to ${email || sessionEmail || 'your email'} to continue. Not there in a minute? Look in spam.`
           : 'Good to see you.'
 
   return (

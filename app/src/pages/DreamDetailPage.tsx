@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Check, Pencil, Share2, Star, StickyNote, Trash2 } from 'lucide-react'
 import clsx from 'clsx'
-import { deleteDream, fetchDream, fetchRelatedDreams, restoreDream } from '@/lib/api'
+import { deleteDream, fetchAllLite, fetchDream, fetchRelatedDreams, restoreDream } from '@/lib/api'
 import { offerUndoDelete } from '@/lib/toast'
 import { toggleOneFavorite } from '@/lib/favorite'
 import type { Dream, Tag } from '@/lib/types'
@@ -59,6 +59,7 @@ export function DreamDetailPage() {
   const [error, setError] = useState<unknown>(null)
   const [confirm, setConfirm] = useState(false)
   const [copied, setCopied] = useState(false)
+  const [first, setFirst] = useState(false)
   const hiddenParts = useHiddenParts(dream?.id, dream?.description)
   const { shown: hiddenShown } = usePrivacy()
   // Holding the date shows hidden text; the same on every dream, so it says nothing about this one
@@ -91,6 +92,15 @@ export function DreamDetailPage() {
       })
     return () => { cancelled = true }
   }, [id])
+
+  useEffect(() => {
+    if (!captured) return
+    let cancelled = false
+    fetchAllLite()
+      .then((all) => { if (!cancelled) setFirst(all.filter((d) => d.entry_type === 'dream').length === 1) })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [captured, id])
 
   useEffect(() => {
     if (!copied) return
@@ -205,7 +215,7 @@ export function DreamDetailPage() {
       )}
 
       <article className="card mt-5 prose-dream min-w-0 max-w-full overflow-hidden" style={{ padding: 'calc(var(--card-pad) * 1.4)' }}>
-        <DreamText key={dream.id} dream={dream} parts={hiddenParts} />
+        <DreamText key={dream.id} dream={dream} parts={hiddenParts} first={first} />
       </article>
 
       {captured && (

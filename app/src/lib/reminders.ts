@@ -60,17 +60,19 @@ export interface ReminderOptions {
   rcNudges?: number
   /** Wake Back To Bed alert on the mornings after practice evenings. */
   wbtb?: { time: string; weekdays: number[] } | null
+  /** Only the nudge to write on waking. Adding the full set later updates this one, since the ids match. */
+  morningOnly?: boolean
 }
 
 /** Daily events with alerts: write on waking, set an intention at night, plus optional reality-check nudges and a WBTB alert. */
-export function remindersIcs({ wakeTime, bedTime, rcNudges = 0, wbtb }: ReminderOptions, origin: string, now = new Date()): string {
+export function remindersIcs({ wakeTime, bedTime, rcNudges = 0, wbtb, morningOnly = false }: ReminderOptions, origin: string, now = new Date()): string {
   return [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
     'PRODID:-//Lucid//Dream Journal//EN',
     'CALSCALE:GREGORIAN',
     ...event('lucid-morning', wakeTime, 'Write your dream', 'Stay still a moment\\, then write down whatever you remember.', `${origin}/capture`, now),
-    ...event('lucid-night', bedTime, 'Set tonight’s intention', 'One line to hold as you fall asleep.', `${origin}/`, now),
+    ...(morningOnly ? [] : event('lucid-night', bedTime, 'Set tonight’s intention', 'One line to hold as you fall asleep.', `${origin}/`, now)),
     ...nudgeTimes(wakeTime, bedTime, rcNudges).flatMap((time, i) =>
       event(`lucid-rc-${i + 1}`, time, 'Reality check', 'Stop. Is this a dream? Pinch your nose and try to breathe\\, and mean the question.', `${origin}/practice`, now),
     ),

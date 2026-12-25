@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
 import type { Dream } from '@/lib/types'
 import { concealHidden, type HiddenParts } from '@/lib/hidden'
@@ -14,8 +14,9 @@ const paragraphsOf = (text: string) => text.split(/\n{2,}/).filter((p) => p.trim
  * A dream's text. In a non-lucid dream, the moments you could have noticed can be underlined; off until asked
  * for, so a dream opens as it was written. While hidden parts are shown, the text is shown as it is instead.
  */
-export function DreamText({ dream, parts }: { dream: Dream; parts: HiddenParts | null }) {
+export function DreamText({ dream, parts, first = false }: { dream: Dream; parts: HiddenParts | null; /** Someone's first dream opens with its moments marked, to show what Lucid looks for */ first?: boolean }) {
   const [marked, setMarked] = useState(false)
+  useEffect(() => { if (first) setMarked(true) }, [first])
   // Hidden parts are simply not there unless shown
   const paragraphs = useMemo(() => paragraphsOf(parts ? dream.description : concealHidden(dream.description)), [dream.description, parts])
   const moments = useMemo(() => {
@@ -45,7 +46,7 @@ export function DreamText({ dream, parts }: { dream: Dream; parts: HiddenParts |
             {marked ? <EyeOff size={16} aria-hidden /> : <Eye size={16} aria-hidden />}
             {moments.length} {moments.length === 1 ? 'chance' : 'chances'} to notice
           </button>
-          {marked && <p className="text-xs text-muted mt-1 leading-relaxed fade-in">Where something was off, or you nearly asked. Found by keywords, so read them as prompts.</p>}
+          {marked && <p className="text-xs text-muted mt-1 leading-relaxed fade-in">{first ? 'Moments like these could have told you it was a dream. Noticing them is how you become lucid. Lucid finds them by keywords, so read them as prompts.' : 'Where something was off, or you nearly asked. Found by keywords, so read them as prompts.'}</p>}
         </div>
       )}
     </>

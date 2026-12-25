@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { CalendarPlus, Check, Download, LogOut, RotateCcw, Smartphone, Upload } from 'lucide-react'
+import { CalendarPlus, Check, Download, LogOut, RotateCcw, Upload } from 'lucide-react'
 import clsx from 'clsx'
 import { Link } from 'react-router-dom'
 import { ACCENT_PRESETS, useSettings, type AutoTagMode, type Density, type Theme } from '@/lib/settings'
@@ -13,6 +13,7 @@ import { DeleteAccount } from '@/components/DeleteAccount'
 import { EmotionScan } from '@/components/EmotionScan'
 import { FoundingOffer } from '@/components/FoundingOffer'
 import { PLUS_PITCH, PlusInterest } from '@/components/PlusInterest'
+import { InstallApp } from '@/components/InstallApp'
 import { LockedTags } from '@/components/LockedTags'
 import { downloadReminders, nudgeTimes } from '@/lib/reminders'
 import { fetchAllSleepLogs, fetchSleepLogs, type SleepLog } from '@/lib/sleep'
@@ -262,37 +263,3 @@ export function SettingsPage() {
   )
 }
 
-type BeforeInstall = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> }
-
-function InstallApp() {
-  const [prompt, setPrompt] = useState<BeforeInstall | null>(null)
-  const [standalone, setStandalone] = useState(false)
-  const ios = typeof navigator !== 'undefined' && /iphone|ipad|ipod/i.test(navigator.userAgent)
-
-  useEffect(() => {
-    const standaloneNow = window.matchMedia('(display-mode: standalone)').matches || ('standalone' in navigator && Boolean((navigator as Navigator & { standalone?: boolean }).standalone))
-    setStandalone(standaloneNow)
-    const onPrompt = (e: Event) => {
-      e.preventDefault()
-      setPrompt(e as BeforeInstall)
-    }
-    window.addEventListener('beforeinstallprompt', onPrompt)
-    window.addEventListener('appinstalled', () => setStandalone(true))
-    return () => window.removeEventListener('beforeinstallprompt', onPrompt)
-  }, [])
-
-  if (standalone) {
-    return <p className="text-sm text-muted">This device already has Lucid installed.</p>
-  }
-  if (prompt) {
-    return (
-      <button className="btn btn-primary" onClick={() => void prompt.prompt()}>
-        <Smartphone size={16} /> Add to home screen
-      </button>
-    )
-  }
-  if (ios) {
-    return <p className="text-sm text-muted">In Safari: tap Share, then <b>Add to Home Screen</b>.</p>
-  }
-  return <p className="text-sm text-muted">Open this site in Chrome or Edge, then use the browser menu → <b>Install app</b> / <b>Add to home screen</b>. The install button appears here once the browser offers it (after a production deploy).</p>
-}

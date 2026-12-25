@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { eachDayOfInterval, endOfWeek, format, parseISO, startOfDay, startOfWeek, subDays, subWeeks } from 'date-fns'
-import { BookOpen, Dices, Flame, GraduationCap, ListFilter, MoonStar, Plus, Sparkles, Tags } from 'lucide-react'
+import { BookOpen, Dices, Flame, GraduationCap, ListChecks, ListFilter, MoonStar, Plus, Sparkles, Tags } from 'lucide-react'
 import clsx from 'clsx'
 import { fetchAllLite, fetchDreams, fetchRandomDream, fetchTags } from '@/lib/api'
 import { toggleListFavorite } from '@/lib/favorite'
@@ -16,6 +16,7 @@ import { useCheckDay } from '@/lib/sleepTracker'
 import { onDreamsChanged, showToast } from '@/lib/toast'
 import { DreamNightList } from '@/components/DreamCard'
 import { DailyChecklist, MissedCue } from '@/components/DailyChecklist'
+import { EarlySteps, Welcome } from '@/components/GettingStarted'
 import { ErrorBox, Kpi, Skeleton } from '@/components/ui'
 import { RandomTags, randomTagLabel } from '@/components/RandomTags'
 
@@ -37,6 +38,7 @@ export function DashboardPage() {
   const [randomTagsOpen, setRandomTagsOpen] = useState(false)
   const [tags, setTags] = useState<Tag[] | null>(null)
   const [changes, setChanges] = useState(0)
+  const [showList, setShowList] = useState(false)
   useEffect(() => onDreamsChanged(() => setChanges((n) => n + 1)), [])
 
   // The evening a tracked night started on, until the user is up
@@ -139,6 +141,27 @@ export function DashboardPage() {
       </div>
     )
 
+  // Nothing saved yet: a place to start. The checklist stays for someone who already practices here.
+  if (lite.length === 0) {
+    const list = showList || days.length > 0
+    return (
+      <div className="fade-in">
+        <div className="mb-5">
+          <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight">Welcome to Lucid</h1>
+          <p className="text-sm text-muted mt-1">Pick one to start. The rest can wait.</p>
+        </div>
+        <Welcome />
+        {list ? (
+          <DailyChecklist uid={uid} days={days} todayCount={todayCount} recallLine={recallLine} />
+        ) : (
+          <button type="button" className="btn btn-ghost -ml-2" onClick={() => setShowList(true)}>
+            <ListChecks size={16} /> Show the daily checklist
+          </button>
+        )}
+      </div>
+    )
+  }
+
   return (
     <div className="fade-in">
       <div className="flex flex-wrap items-end justify-between gap-3 mb-5">
@@ -153,16 +176,18 @@ export function DashboardPage() {
 
       <DailyChecklist uid={uid} days={days} todayCount={todayCount} recallLine={recallLine} />
 
+      <EarlySteps dreams={kpis.total} />
+
       <MissedCue recent={recent} />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-[var(--gap)] mb-5">
         <Kpi icon={<Flame size={16} />} label="Streak" value={`${kpis.streak}d`} sub={kpis.streak ? 'keep the mornings going' : 'write tomorrow to start'} accent="#fb7185" />
-        <Kpi icon={<BookOpen size={16} />} label="Nights this week" value={String(kpis.thisWeek)} sub={`${kpis.total.toLocaleString()} dreams in all`} />
+        <Kpi icon={<BookOpen size={16} />} label="Nights this week" value={String(kpis.thisWeek)} sub={`${kpis.total.toLocaleString()} ${kpis.total === 1 ? 'dream' : 'dreams'} in all`} />
         <Kpi
           icon={<Sparkles size={16} />}
           label="Lucid, 30 days"
           value={String(kpis.lucid30)}
-          sub={kpis.month ? `of ${kpis.month} dreams` : 'no dreams yet'}
+          sub={kpis.month ? `of ${kpis.month} ${kpis.month === 1 ? 'dream' : 'dreams'}` : 'no dreams yet'}
           accent="var(--lucid)"
         />
         <Kpi
@@ -184,9 +209,6 @@ export function DashboardPage() {
               <p className="font-medium">Nothing written yet</p>
               <p className="text-sm text-muted mt-1 mb-4">A single image is enough for the first entry.</p>
               <button className="btn btn-primary" onClick={() => navigate('/capture')}><Plus size={16} /> Write now</button>
-              <p className="text-sm text-muted mt-5">
-                Kept a journal somewhere else? <Link to="/import" className="text-fg underline decoration-[var(--accent)] underline-offset-2">Bring it in</Link>
-              </p>
             </div>
           ) : (
             <DreamNightList dreams={recent} showPreview={settings.showPreview} onToggleFavorite={toggleFav} />
