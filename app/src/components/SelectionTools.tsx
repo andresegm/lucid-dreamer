@@ -43,10 +43,17 @@ function useTextareaSelection(ref: RefObject<HTMLTextAreaElement>, ready: boolea
     const el = ref.current
     if (!ready || !el) return
     let blurTimer = 0
+    let readTimer = 0
+    // Never during the event itself: these listeners run before React's own, so a redraw here would put the
+    // old text back over what was just typed, and the edit would be lost
     const read = () => {
-      if (document.activeElement !== el) return
-      const start = el.selectionStart, end = el.selectionEnd
-      setSel((cur) => (start === end ? null : cur?.start === start && cur.end === end ? cur : { start, end }))
+      if (readTimer) return
+      readTimer = window.setTimeout(() => {
+        readTimer = 0
+        if (document.activeElement !== el) return
+        const start = el.selectionStart, end = el.selectionEnd
+        setSel((cur) => (start === end ? null : cur?.start === start && cur.end === end ? cur : { start, end }))
+      })
     }
     // A tap on the bar may blur the field first; keep the selection long enough for the tap to land
     const onBlur = () => { blurTimer = window.setTimeout(() => { if (document.activeElement !== el) setSel(null) }, 300) }
@@ -58,6 +65,7 @@ function useTextareaSelection(ref: RefObject<HTMLTextAreaElement>, ready: boolea
     el.addEventListener('focus', onFocus)
     return () => {
       window.clearTimeout(blurTimer)
+      window.clearTimeout(readTimer)
       document.removeEventListener('selectionchange', read)
       events.forEach((e) => el.removeEventListener(e, read))
       el.removeEventListener('blur', onBlur)
