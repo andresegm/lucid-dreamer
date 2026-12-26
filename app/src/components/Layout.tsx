@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useState } from 'react'
 import { Spinner } from '@/components/ui'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { BedDouble, BookOpen, ChartPie, GraduationCap, Home, LogOut, Menu, Moon, Plus, Settings, Tags, Target } from 'lucide-react'
+import { BedDouble, BookOpen, ChartPie, CloudOff, GraduationCap, Home, LogOut, Menu, Moon, Plus, Settings, Tags, Target } from 'lucide-react'
 import clsx from 'clsx'
 import { DraftBubble } from '@/components/DraftBubble'
 import { RandomDreamBubble } from '@/components/RandomDreamBubble'
@@ -9,6 +9,8 @@ import { Toasts } from '@/components/Toasts'
 import { OutboxBanner } from '@/components/OutboxBanner'
 import { SleepTrackerBanner } from '@/components/SleepTrackerBanner'
 import { useAuth } from '@/lib/auth'
+import { useOffline } from '@/lib/offline'
+import { announceDreamsChanged } from '@/lib/toast'
 import { useKeyboardInset } from '@/lib/useKeyboardInset'
 
 const SIDEBAR = [
@@ -43,6 +45,11 @@ export function Layout() {
   const navigate = useNavigate()
   const location = useLocation()
   const keyboardInset = useKeyboardInset()
+  const offline = useOffline()
+  useEffect(() => {
+    window.addEventListener('online', announceDreamsChanged)
+    return () => window.removeEventListener('online', announceDreamsChanged)
+  }, [])
   const writing =
     location.pathname === '/capture' ||
     location.pathname === '/new' ||
@@ -99,6 +106,13 @@ export function Layout() {
         className={clsx('relative z-10 min-w-0 overflow-x-clip max-w-6xl w-full mx-auto md:py-8 app-main', !hideMobileNav && 'pb-28')}
         style={{ paddingBottom: hideMobileNav ? `max(1rem, var(--keyboard-inset, 0px))` : undefined }}
       >
+        {offline && !writing && (
+          <div className="card mb-4 flex items-center gap-3 fade-in" style={{ padding: '.7rem 1rem' }} role="status">
+            <CloudOff size={18} className="text-muted shrink-0" aria-hidden />
+            <p className="text-sm min-w-0 flex-1">You’re offline. You can still write.</p>
+            <button type="button" className="btn btn-primary shrink-0" onClick={() => navigate('/capture')}>Write now</button>
+          </div>
+        )}
         {session && !writing && <OutboxBanner userId={session.user.id} />}
         {session && !writing && <SleepTrackerBanner />}
         {/* Inside the layout, so the nav stays put while a page's code loads */}

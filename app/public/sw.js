@@ -1,10 +1,35 @@
-/* App-shell service worker. Network-first so deploys show up; cache as fallback. */
-const CACHE = 'lucid-v2'
+/*
+ * Keeps a whole copy of the app on the device, so it opens without a connection.
+ * The build fills in the version and the file list (vite.config.ts). Every deploy is a new version with its own
+ * cache, saved in one go, so the page and its scripts always belong together.
+ */
+const CACHE = 'lucid-__VERSION__'
+const FILES = ['__FILES__']
+const PAGE = '/index.html'
+const SHELL = [PAGE, '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', ...FILES]
+/** On a connection this slow, open the saved copy instead of waiting. */
+const SLOW_MS = 4000
+
+const isPage = (res) => (res.headers.get('content-type') || '').includes('text/html')
+const saved = (key) => caches.open(CACHE).then((c) => c.match(key))
+
+async function saveAll() {
+  const cache = await caches.open(CACHE)
+  await Promise.all(SHELL.map(async (path) => {
+    const res = await fetch(path, { cache: 'no-cache' })
+    // The site answers a missing file with the page itself. Mid-deploy that can happen, and the page can be another
+    // version's: give up, and the browser tries again on a later visit.
+    if (!res.ok || isPage(res) !== (path === PAGE)) throw new Error(`Not ready: ${path}`)
+    if (path === PAGE) {
+      const wanted = (await res.clone().text()).match(/\/assets\/[^"')\s]+/g) || []
+      if (!wanted.every((f) => FILES.includes(f))) throw new Error('Page from another version')
+    }
+    await cache.put(path, res)
+  }))
+}
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE).then((c) => c.addAll(['/', '/index.html', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png'])).then(() => self.skipWaiting()),
-  )
+  event.waitUntil(saveAll().then(() => self.skipWaiting()))
 })
 
 self.addEventListener('activate', (event) => {
@@ -13,8 +38,15 @@ self.addEventListener('activate', (event) => {
   )
 })
 
-function serveAppShell() {
-  return caches.match('/index.html').then((hit) => hit || fetch('/index.html'))
+/** Network first, so deploys show up; the saved page when offline or slow. React Router handles the address. */
+function openPage(req) {
+  const live = fetch(req).then(async (res) =>
+    // A redirect (the site moved to another address) arrives as an opaque response that is never `ok`: let it through.
+    res.ok || res.type === 'opaqueredirect' ? res : (await saved(PAGE)) || res,
+  )
+  const slow = new Promise((done) => setTimeout(done, SLOW_MS)).then(() => saved(PAGE)).then((hit) => hit || live)
+  slow.catch(() => {})
+  return Promise.race([live, slow]).catch(async () => (await saved(PAGE)) || Response.error())
 }
 
 self.addEventListener('fetch', (event) => {
@@ -23,27 +55,12 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url)
   if (url.origin !== self.location.origin) return
 
-  // Deep links like /dream/:id have no static file. If the network returns 404
-  // (missing SPA rewrite) or is offline, fall back to the app shell so React Router can run.
   if (req.mode === 'navigate') {
-    event.respondWith(
-      fetch(req)
-        // A redirect (the site moved to another address) arrives as an opaque response that is never `ok`: let it through.
-        .then((res) => (res.ok || res.type === 'opaqueredirect' ? res : serveAppShell()))
-        .catch(() => serveAppShell()),
-    )
-    return
+    event.respondWith(openPage(req))
+  } else if (FILES.includes(url.pathname)) {
+    // The name changes with the content, so the saved one is always right
+    event.respondWith(saved(url.pathname).then((hit) => hit || fetch(req)))
+  } else if (SHELL.includes(url.pathname)) {
+    event.respondWith(fetch(req).catch(async () => (await saved(url.pathname)) || Response.error()))
   }
-
-  event.respondWith(
-    fetch(req)
-      .then((res) => {
-        if (res.ok) {
-          const copy = res.clone()
-          caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {})
-        }
-        return res
-      })
-      .catch(() => caches.match(req).then((hit) => hit || caches.match('/index.html'))),
-  )
 })

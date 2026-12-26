@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { CloudOff } from 'lucide-react'
 import { flushOutbox, readOutbox, subscribeOutbox } from '@/lib/outbox'
-import { announceDreamsChanged, showToast } from '@/lib/toast'
+import { announceDreamsChanged, onDreamsChanged, showToast } from '@/lib/toast'
 import { Spinner } from '@/components/ui'
 
 /** Entries written offline: shows how many are waiting and uploads them when the connection is back. */
@@ -32,9 +32,12 @@ export function OutboxBanner({ userId }: { userId: string }) {
     void sync()
     const onVisible = () => { if (document.visibilityState === 'visible') void sync() }
     const onOnline = () => void sync()
+    // Also when the sign-in is renewed after being offline
+    const off = onDreamsChanged(onOnline)
     window.addEventListener('online', onOnline)
     document.addEventListener('visibilitychange', onVisible)
     return () => {
+      off()
       window.removeEventListener('online', onOnline)
       document.removeEventListener('visibilitychange', onVisible)
     }

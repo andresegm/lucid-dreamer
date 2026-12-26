@@ -2,6 +2,7 @@ import clsx from 'clsx'
 import { Loader2, Moon } from 'lucide-react'
 import { useEffect, type ReactNode } from 'react'
 import { todayISO } from '@/lib/format'
+import { isOfflineError } from '@/lib/offline'
 
 export function Spinner({ className }: { className?: string }) {
   return <Loader2 className={clsx('animate-spin', className)} size={18} />
@@ -111,7 +112,16 @@ export function Modal({ children, onClose }: { children: ReactNode; onClose: () 
 }
 
 export function ErrorBox({ error, retry }: { error: unknown; retry?: () => void }) {
-  const msg = error instanceof Error ? error.message : String(error)
+  if (isOfflineError(error)) {
+    return (
+      <div className="card text-sm">
+        <div className="font-medium mb-1">This needs a connection</div>
+        <div className="text-muted">Your journal is safe. You can still write a dream now; it uploads by itself once you’re back online.</div>
+        {retry && <button className="btn mt-3" onClick={retry}>Retry</button>}
+      </div>
+    )
+  }
+  const msg = error instanceof Error ? error.message : String((error as { message?: unknown })?.message ?? error)
   return (
     <div className="card border-danger/40 text-sm">
       <div className="font-medium text-danger mb-1">Something went wrong</div>

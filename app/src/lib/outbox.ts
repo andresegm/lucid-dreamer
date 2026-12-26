@@ -1,6 +1,9 @@
 import { createDream, ensureTags } from './api'
 import type { Dream, DreamInput } from './types'
 import type { HiddenParts } from './hidden'
+import { isOfflineError, withinTime } from './offline'
+
+export { isOfflineError }
 
 /** A new entry written without a connection. It keeps its id so a retry can never save it twice. */
 export interface QueuedDream {
@@ -13,6 +16,8 @@ export interface QueuedDream {
 }
 
 const EVENT = 'ldj-outbox'
+/** Past this, a save goes on by itself in the background. It has its id, so finishing twice is safe. */
+const SAVE_MS = 12_000
 const key = (userId: string) => `ldj.outbox.${userId}`
 
 export function readOutbox(userId: string): QueuedDream[] {
@@ -40,13 +45,6 @@ export function subscribeOutbox(onChange: () => void) {
   }
 }
 
-/** No connection, as opposed to the server refusing the save. */
-export function isOfflineError(e: unknown): boolean {
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) return true
-  const msg = e instanceof Error ? e.message : typeof e === 'object' && e && 'message' in e ? String((e as { message: unknown }).message) : String(e)
-  return /failed to fetch|networkerror|network request failed|load failed|network connection/i.test(msg)
-}
-
 async function upload(q: QueuedDream): Promise<Dream | null> {
   const tags = await ensureTags(q.tagNames)
   return createDream({ ...q.input, tagIds: tags.map((t) => t.id) }, 'app', q.id, q.hidden ? { hidden: q.hidden } : undefined)
@@ -65,7 +63,9 @@ export async function saveNewDream(
   const item: QueuedDream = { id: crypto.randomUUID(), input, tagNames, queuedAt: Date.now() }
   if (hidden && Object.keys(hidden).length) item.hidden = hidden
   try {
-    return { dream: await upload(item), queued: false, id: item.id }
+    // Known to be offline: don't make someone half asleep wait for it to fail
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new Error('Failed to fetch: offline')
+    return { dream: await withinTime(upload(item), SAVE_MS), queued: false, id: item.id }
   } catch (e) {
     if (!isOfflineError(e)) throw e
     // If the device can't store it either, the caller must see an error and keep the draft

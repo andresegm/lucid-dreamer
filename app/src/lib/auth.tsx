@@ -1,7 +1,8 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { authMessage } from './authMessage'
-import { supabase } from './supabase'
+import { savedSession, supabase, takeHeldBack } from './supabase'
+import { announceDreamsChanged } from './toast'
 import { LINK_NOTICE, readEmailLink } from './emailLink'
 import { useSettings } from './settings'
 
@@ -14,6 +15,18 @@ const emailLink = readEmailLink(window.location.search, window.location.hash)
 // A default link's code stays: the client still has to read it.
 if (emailLink && emailLink.kind !== 'code') cleanUrl()
 
+/** Renewing an old sign-in takes a connection, and the client keeps trying for half a minute */
+const RENEW_MS = 4000
+
+/** Who is signed in. When that can't be renewed now, the saved sign-in: the journal still opens for writing. */
+async function currentSession(): Promise<Session | null> {
+  const live = supabase.auth.getSession().then(({ data }) => data.session)
+  const saved = savedSession()
+  if (!saved || (saved.expires_at ?? Infinity) * 1000 > Date.now()) return (await live) ?? savedSession()
+  const late = new Promise<null>((done) => { window.setTimeout(() => done(null), navigator.onLine ? RENEW_MS : 0) })
+  return (await Promise.race([live, late])) ?? savedSession()
+}
+
 async function openSession(): Promise<{ session: Session | null; notice: string | null }> {
   let notice: string | null = null
   if (emailLink?.kind === 'token') {
@@ -22,12 +35,12 @@ async function openSession(): Promise<{ session: Session | null; notice: string 
   } else if (emailLink?.kind === 'failed') {
     notice = LINK_NOTICE.used
   }
-  const { data } = await supabase.auth.getSession()
-  if (emailLink?.kind === 'code' && !data.session) {
+  const session = await currentSession()
+  if (emailLink?.kind === 'code' && !session) {
     cleanUrl()
     notice = LINK_NOTICE.otherBrowser
   }
-  return { session: data.session, notice: data.session ? null : notice }
+  return { session, notice: session ? null : notice }
 }
 /** Once per page load: a link's token only works once */
 let opening: ReturnType<typeof openSession> | null = null
@@ -73,8 +86,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     // Listen first: opening a password link fires PASSWORD_RECOVERY
     const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
-      setSession(s)
+      // Without a connection the client starts with nobody signed in; only a sign-out ends the session
+      if (s || event === 'SIGNED_OUT') setSession(s)
       if (event === 'PASSWORD_RECOVERY') setRecovery(true)
+      if (event === 'TOKEN_REFRESHED' && takeHeldBack()) announceDreamsChanged()
     })
     opening ??= openSession()
     void opening.then(({ session: s, notice }) => {

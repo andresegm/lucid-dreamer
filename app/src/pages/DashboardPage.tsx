@@ -54,6 +54,7 @@ export function DashboardPage() {
     ])
       .then(([all, page]) => {
         if (cancelled) return
+        setError(null)
         setLite(all)
         setRecent(page.rows)
       })

@@ -18,6 +18,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => { })
+    // Look for a new version now: the browser would wait, and the app could be closed by then
+    navigator.serviceWorker.register('/sw.js').then((r) => r.update()).catch(() => { })
   })
 }

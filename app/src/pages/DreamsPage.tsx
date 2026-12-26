@@ -120,7 +120,7 @@ export function DreamsPage() {
     <div className="min-w-0 max-w-full">
       <PageHeader
         title="Dreams"
-        subtitle={loading ? 'Loading…' : `${count.toLocaleString()} ${count === 1 ? 'entry' : 'entries'}${activeCount ? ' match your filters' : ''}`}
+        subtitle={loading ? 'Loading…' : error ? undefined : `${count.toLocaleString()} ${count === 1 ? 'entry' : 'entries'}${activeCount ? ' match your filters' : ''}`}
         actions={
           <div className="flex items-center gap-2 shrink-0">
             {rows.length > 0 && (
